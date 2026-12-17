@@ -1,0 +1,17 @@
+{
+  "name": "betterbili",
+  "version": "1.0.1",
+  "private": true,
+  "description": "BetterBili player plugin framework and native Core",
+  "scripts": {
+    "test:core": "node tests/native.test.cjs && node tests/loader.test.cjs && node tests/platform.test.cjs",
+    "test:browser": "node tests/market.test.cjs && node tests/sidebar.test.cjs && node tests/controls.test.cjs && node tests/speed-plus.test.cjs && node tests/player.test.cjs",
+    "test": "npm run test:core && npm run test:browser"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "playwright": "1.66.0"
+  }
+}

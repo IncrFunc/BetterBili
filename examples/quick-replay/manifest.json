@@ -1,0 +1,16 @@
+{
+  "manifest_version": 1,
+  "slug": "quick-replay",
+  "name": "重听一句",
+  "version": "1.0.0",
+  "author": "BetterBili",
+  "description": "回退指定秒数，适合重听台词或歌词。",
+  "help": "安装后在播放窗口左上角显示按钮，按 Alt + R 也可以回退。秒数可在插件配置中修改。",
+  "category": "社区插件",
+  "entry": "index.js",
+  "permissions": ["player.control", "hotkey", "ui", "storage"],
+  "api_level": 1,
+  "settings": [
+    {"key": "seconds", "type": "number", "label": "回退秒数", "min": 1, "max": 60, "step": 1, "default": 5}
+  ]
+}

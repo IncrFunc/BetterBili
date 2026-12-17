@@ -1,0 +1,5 @@
+node_modules/
+native/bin/
+native/build-deps/
+release/*.dll
+artifacts/BetterBili.Core.dll.sha256

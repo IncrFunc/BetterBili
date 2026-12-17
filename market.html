@@ -1,0 +1,602 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>播放器插件 · BetterBili</title>
+<style>
+:root{
+  color-scheme:light;
+  --bg:#f7f8fb;
+  --surface:#ffffff;
+  --surface-2:#f1f3f7;
+  --surface-3:#e9ecf2;
+  --line:#e4e7ed;
+  --line-strong:#d8dce5;
+  --text:#17181c;
+  --muted:#707681;
+  --faint:#9aa0aa;
+  --accent:#ee6c97;
+  --accent-strong:#dd4f80;
+  --accent-soft:#fff0f5;
+  --accent-line:#ffd3e1;
+  --blue:#35a7d8;
+  --blue-soft:#eaf7fd;
+  --green:#2c9b73;
+  --green-soft:#eaf8f2;
+  --danger:#d94962;
+  --danger-soft:#fff0f2;
+  --shadow:0 18px 55px rgba(31,35,48,.11);
+  --shadow-soft:0 8px 24px rgba(31,35,48,.07);
+}
+:root[data-theme=dark]{
+  color-scheme:dark;
+  --bg:#121316;
+  --surface:#1b1d21;
+  --surface-2:#23262b;
+  --surface-3:#2b2f35;
+  --line:#2c3036;
+  --line-strong:#3a3f47;
+  --text:#f2f3f5;
+  --muted:#a7adb7;
+  --faint:#7d8490;
+  --accent:#ff86ad;
+  --accent-strong:#ff6f9d;
+  --accent-soft:#35232c;
+  --accent-line:#5a3546;
+  --blue:#63c4eb;
+  --blue-soft:#1c3039;
+  --green:#69cda6;
+  --green-soft:#1d342c;
+  --danger:#ff8b9a;
+  --danger-soft:#3a2429;
+  --shadow:0 18px 55px rgba(0,0,0,.34);
+  --shadow-soft:0 8px 24px rgba(0,0,0,.24);
+}
+@media(prefers-color-scheme:dark){
+  :root:not([data-theme=light]){
+    color-scheme:dark;
+    --bg:#121316;--surface:#1b1d21;--surface-2:#23262b;--surface-3:#2b2f35;
+    --line:#2c3036;--line-strong:#3a3f47;--text:#f2f3f5;--muted:#a7adb7;--faint:#7d8490;
+    --accent:#ff86ad;--accent-strong:#ff6f9d;--accent-soft:#35232c;--accent-line:#5a3546;
+    --blue:#63c4eb;--blue-soft:#1c3039;--green:#69cda6;--green-soft:#1d342c;
+    --danger:#ff8b9a;--danger-soft:#3a2429;
+    --shadow:0 18px 55px rgba(0,0,0,.34);--shadow-soft:0 8px 24px rgba(0,0,0,.24);
+  }
+}
+*{box-sizing:border-box}
+html{background:var(--bg)}
+body{
+  margin:0;min-height:100vh;color:var(--text);background:
+    radial-gradient(circle at 12% -10%,color-mix(in srgb,var(--accent) 10%,transparent),transparent 32rem),
+    var(--bg);
+  font:14px/1.55 "Microsoft YaHei UI","Microsoft YaHei",system-ui,sans-serif;
+}
+h1,h2,h3,p{margin:0}
+button,input,textarea,select{font:inherit;color:inherit}
+button{border:0;background:none;cursor:pointer;padding:0}
+button:hover{color:var(--accent-strong)}
+button:disabled{cursor:wait;opacity:.55}
+[hidden]{display:none!important}
+.shell{width:min(1180px,100%);margin:0 auto;padding:0 30px}
+header{
+  position:sticky;top:0;z-index:10;border-bottom:1px solid color-mix(in srgb,var(--line) 78%,transparent);
+  background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(18px);
+}
+.topbar{min-height:72px;display:flex;align-items:center;gap:18px}
+.brand{display:flex;align-items:center;gap:10px;flex:none}
+.brand-mark{
+  width:36px;height:36px;border-radius:11px;display:grid;place-items:center;color:#fff;font-weight:800;
+  background:linear-gradient(145deg,#ff91b4,#e85786);box-shadow:0 7px 18px rgba(238,108,151,.28)
+}
+.brand-mark svg{width:20px;height:20px}
+.brand-copy strong{display:block;font-size:15px;letter-spacing:.01em}
+.tabs{display:flex;padding:3px;background:var(--surface-2);border-radius:11px;flex:none}
+.tabs button{height:34px;padding:0 15px;border-radius:8px;color:var(--muted);font-size:13px}
+.tabs button.active{background:var(--surface);color:var(--text);font-weight:600;box-shadow:0 2px 8px rgba(20,22,30,.08)}
+.search{
+  margin-left:auto;display:flex;align-items:center;gap:8px;width:min(300px,30vw);height:38px;
+  border:1px solid var(--line);background:var(--surface);border-radius:11px;padding:0 12px;
+  box-shadow:0 2px 10px rgba(20,22,30,.03)
+}
+.search svg{width:17px;height:17px;color:var(--faint);flex:none}
+.search input{border:0;outline:0;background:none;width:100%;min-width:0}
+.search input::placeholder{color:var(--faint)}
+.header-actions{display:flex;align-items:center;gap:8px}
+.utility{
+  height:38px;min-width:38px;padding:0 11px;border:1px solid var(--line);border-radius:11px;
+  display:inline-flex;align-items:center;justify-content:center;gap:7px;background:var(--surface);color:var(--muted)
+}
+.utility:hover{color:var(--text);border-color:var(--line-strong);background:var(--surface)}
+.utility svg{width:18px;height:18px}
+.utility.text span{font-size:13px}
+.back{display:none;padding:0 12px}
+.back:not([hidden]){display:inline-flex}
+main{padding-top:24px;padding-bottom:44px}
+.hero{
+  position:relative;overflow:hidden;display:flex;align-items:center;justify-content:space-between;gap:28px;
+  padding:26px 28px;border:1px solid var(--line);border-radius:20px;background:var(--surface);
+  box-shadow:var(--shadow-soft)
+}
+.hero:after{
+  content:"";position:absolute;width:260px;height:260px;right:-70px;top:-120px;border-radius:50%;
+  background:radial-gradient(circle,color-mix(in srgb,var(--accent) 18%,transparent),transparent 68%);pointer-events:none
+}
+.eyebrow{display:inline-flex;align-items:center;gap:6px;color:var(--accent-strong);font-size:12px;font-weight:700;letter-spacing:.08em}
+.eyebrow:before{content:"";width:6px;height:6px;border-radius:50%;background:var(--accent)}
+.hero h1{font-size:25px;line-height:1.3;margin-top:7px;letter-spacing:-.02em}
+.hero p{color:var(--muted);margin-top:6px;max-width:620px}
+.hero-stats{display:flex;gap:10px;position:relative;z-index:1}
+.stat{
+  min-width:94px;padding:13px 15px;border-radius:15px;background:var(--surface-2);text-align:center
+}
+.stat strong{display:block;font-size:22px;line-height:1.1}
+.stat span{display:block;color:var(--muted);font-size:12px;margin-top:5px}
+.section-head{display:flex;align-items:end;justify-content:space-between;gap:14px;margin:28px 3px 13px}
+.section-head h2{font-size:18px}
+.section-head p{font-size:12px;color:var(--muted);margin-top:2px}
+.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+article{
+  min-width:0;padding:18px;border:1px solid var(--line);border-radius:18px;background:var(--surface);
+  box-shadow:0 3px 15px rgba(25,28,38,.035);transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease
+}
+article:hover{transform:translateY(-2px);border-color:var(--line-strong);box-shadow:var(--shadow-soft)}
+.card-top{display:flex;align-items:flex-start;gap:13px}
+.art{
+  width:48px;height:48px;border-radius:14px;display:grid;place-items:center;flex:none;font-size:19px;font-weight:800;
+  background:var(--blue-soft);color:var(--blue)
+}
+.art svg{width:21px;height:21px}
+.art img{width:28px;height:28px;display:block;object-fit:contain}
+.art-large img{width:32px;height:32px}
+.art.tone-1{background:var(--accent-soft);color:var(--accent-strong)}
+.art.tone-2{background:var(--green-soft);color:var(--green)}
+.art-large{width:54px;height:54px;border-radius:16px;font-size:21px}
+.card-copy{min-width:0;flex:1}
+.card-copy h3{font-size:16px;line-height:1.35}
+.title-button{border:0;background:none;padding:0;text-align:left;font:inherit;font-weight:700;appearance:none}
+.title-button:hover{color:var(--text)}
+.desc{color:var(--muted);font-size:13px;margin-top:4px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.card-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:16px}
+.chips{display:flex;align-items:center;gap:7px;flex-wrap:wrap;min-width:0}
+.chip{font-size:11px;color:var(--muted);background:var(--surface-2);padding:3px 8px;border-radius:999px}
+.chip.on{color:var(--green);background:var(--green-soft)}
+.chip.off{color:var(--muted);background:var(--surface-3)}
+.chip.warn{color:var(--danger);background:var(--danger-soft)}
+.actions{display:flex;align-items:center;gap:7px;flex:none}
+.btn{
+  min-height:34px;padding:0 13px;border:1px solid var(--line);border-radius:9px;display:inline-flex;
+  align-items:center;justify-content:center;background:var(--surface);font-size:13px;font-weight:600
+}
+.btn:hover{border-color:var(--line-strong);background:var(--surface-2);color:var(--text)}
+.btn.primary{color:#fff;border-color:transparent;background:linear-gradient(135deg,#f07aa2,#e45b8b);box-shadow:0 5px 14px rgba(228,91,139,.22)}
+.btn.primary:hover{color:#fff;filter:brightness(1.04)}
+.btn.danger{color:var(--danger);border-color:color-mix(in srgb,var(--danger) 28%,var(--line));background:var(--danger-soft)}
+.btn.ghost{border-color:transparent;background:none;color:var(--muted)}
+.btn.small{min-height:30px;padding:0 10px;font-size:12px}
+.blank{
+  grid-column:1/-1;text-align:center;padding:66px 24px;border:1px dashed var(--line-strong);border-radius:18px;
+  background:color-mix(in srgb,var(--surface) 75%,transparent);color:var(--muted)
+}
+.blank-icon{width:54px;height:54px;margin:0 auto 15px;border-radius:17px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent)}
+.blank-icon svg{width:26px;height:26px}
+.blank h3{color:var(--text);font-size:17px}
+.blank p{max-width:430px;margin:6px auto 18px}
+dialog{
+  width:min(92vw,600px);max-height:88vh;overflow:auto;border:1px solid var(--line);border-radius:20px;padding:0;
+  background:var(--surface);color:var(--text);box-shadow:var(--shadow)
+}
+dialog::backdrop{background:rgba(13,15,22,.55);backdrop-filter:blur(4px)}
+.dialog-pad{padding:23px}
+.dialog-top{display:flex;align-items:flex-start;gap:13px;margin-bottom:17px}
+.dialog-title{min-width:0;flex:1}
+.dialog-title h2{font-size:20px;line-height:1.35}
+.dialog-title p{color:var(--muted);font-size:12px;margin-top:2px}
+.close{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;color:var(--muted);background:var(--surface-2);font-size:17px}
+.close:hover{color:var(--text)}
+.intro{padding:13px 15px;border-radius:13px;background:var(--surface-2);color:var(--muted);line-height:1.75}
+.preview{display:block;width:100%;max-height:240px;object-fit:cover;border-radius:13px;margin-bottom:13px;border:1px solid var(--line)}
+.notice{margin-top:11px;padding:11px 13px;border-radius:12px;background:var(--danger-soft);color:var(--danger);font-size:13px}
+.section-title{font-size:13px;font-weight:700;margin:20px 0 9px}
+.permission-list{display:flex;flex-wrap:wrap;gap:7px}
+.permission-list .chip.warn{color:var(--accent);background:var(--surface-2)}
+.settings{display:grid;gap:13px}
+.field{display:grid;gap:5px}
+.field.check{grid-template-columns:auto 1fr;align-items:center;gap:9px}
+.field>span{font-size:13px;font-weight:600}
+.field small{color:var(--muted);font-size:12px}
+.field.check input{width:auto}
+textarea,input[type=text],input[type=number],select{
+  width:100%;border:1px solid var(--line);background:var(--bg);border-radius:9px;padding:9px 10px;outline:0
+}
+textarea:focus,input:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 15%,transparent)}
+textarea{resize:vertical}
+.field input[type=color]{width:64px;height:38px;padding:3px;border:1px solid var(--line);background:var(--bg);border-radius:9px}
+.dialog-actions{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-top:22px;padding-top:17px;border-top:1px solid var(--line)}
+.dialog-actions .spacer{margin-left:auto}
+.tool-card{padding:15px;border:1px solid var(--line);border-radius:14px;background:var(--bg);margin-top:12px}
+.tool-card h3{font-size:14px}
+.tool-card p{font-size:12px;color:var(--muted);margin-top:3px}
+.devrow{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px}
+.devrow input[type=file],.devrow input[type=text]{flex:1;min-width:0}
+.advanced{margin-top:12px;border:1px solid var(--line);border-radius:14px;background:var(--bg)}
+.advanced summary{cursor:pointer;padding:13px 15px;font-weight:600;color:var(--muted)}
+.advanced-body{padding:0 15px 15px}
+pre{
+  white-space:pre-wrap;word-break:break-word;background:var(--surface-2);border-radius:10px;padding:11px;
+  max-height:170px;overflow:auto;font-size:11px;color:var(--muted);margin:10px 0 0
+}
+.danger{color:var(--danger)}
+#toast{
+  position:fixed;left:50%;bottom:38px;transform:translateX(-50%);z-index:20;padding:10px 18px;border-radius:11px;
+  color:#fff;background:rgba(24,26,34,.92);box-shadow:0 12px 35px rgba(0,0,0,.22)
+}
+@media(max-width:900px){
+  .cards{grid-template-columns:1fr}
+  .hero{align-items:flex-start}
+  .hero-stats{display:none}
+}
+@media(max-width:760px){
+  .shell{padding:0 17px}
+  .topbar{gap:9px}
+  .brand-copy,.tabs button:not(.active){display:none}
+  .search{width:auto;flex:1}
+  .utility.text span{display:none}
+  .back span{display:none}
+  .hero{padding:22px 20px}
+  .hero h1{font-size:22px}
+  .card-foot{align-items:flex-end}
+  .chips{max-width:58%}
+}
+@media(max-width:500px){
+  .tabs{display:none}
+  .utility{padding:0}
+  .card-foot{align-items:stretch;flex-direction:column}
+  .actions{justify-content:flex-end}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="shell topbar">
+    <button id="back" class="utility back" title="返回哔哩哔哩" aria-label="返回哔哩哔哩" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="m14.7 5.3-1.4-1.4L5.2 12l8.1 8.1 1.4-1.4L8 12l6.7-6.7Z"/></svg>
+      <span>返回</span>
+    </button>
+    <div class="brand">
+      <div class="brand-mark">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20.5 11H19V7c0-1.1-.9-2-2-2h-4V3.5a2.5 2.5 0 0 0-5 0V5H4c-1.1 0-2 .9-2 2v3.8h1.5c1.5 0 2.7 1.2 2.7 2.7S5 16.2 3.5 16.2H2V20c0 1.1.9 2 2 2h3.8v-1.5c0-1.5 1.2-2.7 2.7-2.7s2.7 1.2 2.7 2.7V22H17c1.1 0 2-.9 2-2v-4h1.5a2.5 2.5 0 0 0 0-5Z"/></svg>
+      </div>
+      <div class="brand-copy"><strong>BetterBili</strong></div>
+    </div>
+    <nav class="tabs" aria-label="插件分类">
+      <button id="all" class="active">发现插件</button>
+      <button id="mine">我的插件</button>
+    </nav>
+    <label class="search">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="m10 3a7 7 0 1 0 4.4 12.45l4.08 4.07 1.42-1.42-4.08-4.08A7 7 0 0 0 10 3Zm0 2a5 5 0 1 1 0 10 5 5 0 0 1 0-10Z"/></svg>
+      <input id="query" type="search" placeholder="搜索插件" aria-label="搜索插件">
+    </label>
+    <div class="header-actions">
+      <button id="tools" class="utility text" title="管理本地插件" aria-label="管理本地插件">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M10.6 2h2.8l.55 2.4c.56.19 1.09.46 1.58.78l2.27-.94 1.98 1.98-.94 2.27c.32.49.59 1.02.78 1.58l2.4.55v2.8l-2.4.55c-.19.56-.46 1.09-.78 1.58l.94 2.27-1.98 1.98-2.27-.94c-.49.32-1.02.59-1.58.78L13.4 22h-2.8l-.55-2.4a8.1 8.1 0 0 1-1.58-.78l-2.27.94-1.98-1.98.94-2.27a8.1 8.1 0 0 1-.78-1.58L2 13.4v-2.8l2.4-.55c.19-.56.46-1.09.78-1.58l-.94-2.27 1.98-1.98 2.27.94c.49-.32 1.02-.59 1.58-.78L10.6 2Zm1.4 6a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z"/></svg>
+        <span>管理</span>
+      </button>
+      <a id="github" class="utility" href="https://github.com/IncrFunc/BetterBili" target="_blank" rel="noopener noreferrer" title="打开 BetterBili GitHub 仓库" aria-label="打开 BetterBili GitHub 仓库">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 .7a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2.2c-3.22.7-3.9-1.37-3.9-1.37-.52-1.34-1.28-1.7-1.28-1.7-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.74-1.55-2.57-.3-5.27-1.29-5.27-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.16 1.18a10.9 10.9 0 0 1 5.76 0c2.2-1.49 3.16-1.18 3.16-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.4-2.71 5.38-5.29 5.67.42.36.79 1.07.79 2.15v3.2c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .7Z"/></svg>
+      </a>
+    </div>
+  </div>
+</header>
+<main class="shell">
+  <section id="cards" class="cards" aria-live="polite">正在读取插件…</section>
+</main>
+<dialog id="detail" aria-labelledby="title"></dialog>
+<div id="toast" role="status" hidden></div>
+<script>
+const el=id=>document.getElementById(id)
+const modal=el('detail')
+let data,owned=false,timer,busy=false,serial=0
+const requests=new Map()
+
+function esc(value){
+  return String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+}
+function setTheme(theme){
+  if(theme==='dark'||theme==='light')document.documentElement.dataset.theme=theme
+  else document.documentElement.removeAttribute('data-theme')
+}
+function notify(message){
+  clearTimeout(timer)
+  el('toast').textContent=message
+  el('toast').hidden=false
+  timer=setTimeout(()=>el('toast').hidden=true,2800)
+}
+function button(action,label,style=''){
+  return '<button class="btn '+style+'" data-action="'+action+'">'+esc(label)+'</button>'
+}
+function titleButton(action,label){
+  return '<button class="title-button" data-action="'+action+'">'+esc(label)+'</button>'
+}
+function art(plugin,large=false){
+  const chars=Array.from(plugin.name||'插件')
+  const tone=(chars[0]?.codePointAt(0)||0)%3
+  const icon=plugin.iconUrl?'<img src="'+esc(plugin.iconUrl)+'" alt="">':esc(chars[0]||'P')
+  return '<span class="art'+(tone?' tone-'+tone:'')+(large?' art-large':'')+'">'+icon+'</span>'
+}
+function settingsForm(plugin){
+  const schema=Array.isArray(plugin.settingsSchema)?plugin.settingsSchema:[]
+  if(!schema.length)return ''
+  const values=plugin.settings||{}
+  return '<div class="settings">'+schema.map(field=>{
+    const value=Object.hasOwn(values,field.key)?values[field.key]:field.default
+    const common='data-setting="'+esc(field.key)+'" data-type="'+field.type+'"'
+    let control=''
+    if(field.type==='textarea')control='<textarea '+common+' rows="4">'+esc(value??'')+'</textarea>'
+    else if(field.type==='boolean')control='<input '+common+' type="checkbox"'+(value?' checked':'')+'>'
+    else if(field.type==='color')control='<input '+common+' type="color" value="'+esc(value||'#ffffff')+'">'
+    else if(field.type==='select')control='<select '+common+'>'+field.options.map(option=>'<option value="'+esc(option.value)+'"'+(option.value===value?' selected':'')+'>'+esc(option.label)+'</option>').join('')+'</select>'
+    else control='<input '+common+' type="'+(field.type==='number'?'number':'text')+'" value="'+esc(value??'')+'"'+
+      (field.type==='number'?(field.min!==undefined?' min="'+field.min+'"':'')+(field.max!==undefined?' max="'+field.max+'"':'')+(field.step!==undefined?' step="'+field.step+'"':''):'')+
+      (field.placeholder?' placeholder="'+esc(field.placeholder)+'"':'')+'>'
+    return '<label class="field'+(field.type==='boolean'?' check':'')+'"><span>'+esc(field.label)+'</span>'+control+
+      (field.description?'<small>'+esc(field.description)+'</small>':'')+'</label>'
+  }).join('')+'</div>'
+}
+function collectSettings(plugin){
+  const out={}
+  for(const control of modal.querySelectorAll('[data-setting]')){
+    const key=control.dataset.setting,type=control.dataset.type
+    out[key]=type==='boolean'?control.checked:type==='number'?Number(control.value):control.value
+  }
+  return out
+}
+function statusText(plugin,status){
+  if(plugin.quarantined)return '<span class="chip warn">需要恢复</span>'
+  if(plugin.compatible===false)return '<span class="chip warn">暂不支持</span>'
+  if(status===true)return '<span class="chip on">已启用</span>'
+  if(status===false)return '<span class="chip off">已停用</span>'
+  return ''
+}
+const permissionNames={
+  'player.read':'读取播放状态',
+  'player.control':'控制播放',
+  'video.read':'读取视频信息',
+  'danmaku.control':'控制弹幕显示',
+  ui:'添加播放器控件',
+  hotkey:'注册快捷键',
+  storage:'保存插件设置',
+  data:'保存插件数据'
+}
+function permissionList(permissions,added=false){
+  const extra=new Set(added?permissions:[])
+  return '<div class="permission-list">'+permissions.map(permission=>
+    '<span class="chip'+(extra.has(permission)?' warn':'')+'">'+esc(permissionNames[permission]||permission)+'</span>'
+  ).join('')+'</div>'
+}
+function render(){
+  const term=el('query').value.trim().toLowerCase()
+  for(const key of ['all','mine']){
+    const active=(key==='mine')===owned
+    el(key).classList.toggle('active',active)
+    el(key).setAttribute('aria-pressed',String(active))
+  }
+  el('mine').textContent='我的插件'
+  const all=data.catalog.filter(plugin=>
+    (!owned||plugin.slug in data.installed)&&
+    [plugin.name,plugin.description,plugin.help].join(' ').toLowerCase().includes(term)
+  )
+  if(!all.length){
+    const empty=data.catalog.length?'没有找到相关插件。':'没有可显示的播放器插件。'
+    const hint=data.catalog.length?'换个关键词试试。':'导入一个 .bplugin 文件，就能在播放器里使用新功能。'
+    el('cards').innerHTML='<div class="blank"><div class="blank-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6V5Z"/></svg></div>'+
+      '<h3>'+esc(empty)+'</h3><p>'+esc(hint)+'</p>'+button('tools','导入本地插件','primary')+'</div>'
+    return
+  }
+  el('cards').innerHTML=all.map(plugin=>{
+    const status=data.installed[plugin.slug],bad=plugin.compatible===false
+    const action=status===undefined
+      ?(bad?'<span class="chip off">暂不支持</span>':button('install','安装','primary small'))
+      :button('detail',plugin.update?'更新':'管理',plugin.update&&!bad?'primary small':'small')
+    return '<article data-id="'+plugin.slug+'">'+
+      '<div class="card-top">'+art(plugin)+'<div class="card-copy"><h3>'+titleButton('detail',plugin.name)+'</h3>'+
+      '<p class="desc">'+esc(plugin.description)+'</p></div></div>'+
+      '<div class="card-foot"><div class="chips">'+statusText(plugin,status)+'<span class="chip">v'+esc(plugin.version)+'</span></div>'+
+      '<div class="actions">'+action+'</div></div></article>'
+  }).join('')
+}
+function pluginDetails(plugin,status,confirm=false,permissionConfirm=false){
+  const manage=status!==undefined
+  const config=manage&&plugin.canConfigure&&plugin.settingsSchema?.length
+  if(confirm){
+    return '<div class="dialog-pad"><div class="dialog-top"><div class="dialog-title"><h2 id="title">卸载 '+esc(plugin.name)+'</h2>'+
+      '<p>卸载后，插件将不再出现在播放器中。</p></div><button class="close" data-action="close" aria-label="关闭">✕</button></div>'+
+      '<div class="intro">确定卸载这个插件吗？插件设置和私有数据会被一起删除。</div>'+
+      '<div class="dialog-actions"><span class="spacer"></span>'+button('detail','返回')+button('uninstall','确认卸载','danger')+
+      '</div><div class="danger" id="error"></div></div>'
+  }
+  if(permissionConfirm){
+    return '<div class="dialog-pad"><div class="dialog-top"><div class="dialog-title"><h2 id="title">确认新增能力</h2>'+
+      '<p>'+esc(plugin.name)+' 的新版本需要额外授权。</p></div><button class="close" data-action="close" aria-label="关闭">✕</button></div>'+
+      '<div class="intro">只有确认后，插件才能使用下面新增的能力。</div>'+
+      '<div class="section-title">新增能力</div>'+permissionList(plugin.addedPermissions||[],plugin.addedPermissions||[])+
+      '<div class="dialog-actions"><span class="spacer"></span>'+button('detail','返回')+button('update-confirm','同意并更新','primary')+
+      '</div><div class="danger" id="error"></div></div>'
+  }
+  return '<div class="dialog-pad"><div class="dialog-top">'+art(plugin,true)+'<div class="dialog-title"><h2 id="title">'+esc(plugin.name)+'</h2>'+
+    '<p>'+esc(plugin.author)+' · 版本 '+esc(plugin.version)+'</p></div><button class="close" data-action="close" aria-label="关闭">✕</button></div>'+
+    (plugin.previewUrl?'<img class="preview" src="'+esc(plugin.previewUrl)+'" alt="">':'')+
+    '<div class="intro">'+esc(plugin.help||plugin.description)+'</div>'+
+    (plugin.compatible===false?'<div class="notice">当前客户端版本暂时无法使用这个插件。</div>':'')+
+    (plugin.quarantined?'<div class="notice">这个插件运行时不太稳定，已经自动停用。可以在“管理”中恢复后重试。</div>':'')+
+    (plugin.failure&&!plugin.quarantined?'<div class="notice">插件上次没有正常启动，重新启用后会再次尝试加载。</div>':'')+
+    (plugin.permissions?.length?'<div class="section-title">插件将使用</div>'+permissionList(plugin.permissions,plugin.addedPermissions):'')+
+    (config?'<div class="section-title">插件设置</div>'+settingsForm(plugin):'')+
+    '<div class="dialog-actions">'+
+      (plugin.dev&&data.developer?button('pack','重新打包','small'):'')+
+      (config?button('settings','保存设置','primary'):'')+
+      (manage?button('confirm','卸载','danger')+
+        (plugin.dev&&plugin.currentDev?button('reload','重新加载'):'')+
+        (plugin.update&&plugin.compatible!==false?button('update','更新并启用','primary'):'')+
+        (status?button('disable','停用'):plugin.compatible===false?'':button('enable','启用','primary')):
+        (plugin.compatible===false?'<span class="chip off">暂不支持</span>':button('install','安装','primary')))+
+      '</div><div class="danger" id="error"></div></div>'
+}
+function details(id,confirm=false,permissionConfirm=false){
+  const plugin=data.catalog.find(item=>item.slug===id),status=data.installed[id]
+  if(!plugin)return
+  modal.dataset.id=id
+  modal.innerHTML=pluginDetails(plugin,status,confirm,permissionConfirm)
+  if(!modal.open)modal.showModal()
+}
+function tools(){
+  delete modal.dataset.id
+  modal.innerHTML='<div class="dialog-pad"><div class="dialog-top"><div class="dialog-title"><h2 id="title">管理插件</h2>'+
+    '<p>导入本地插件，或处理运行异常。</p></div><button class="close" data-action="close" aria-label="关闭">✕</button></div>'+
+    '<section class="tool-card"><h3>导入插件</h3><p>选择本地的 .bplugin 文件，导入后可以确认安装。</p>'+
+    '<div class="devrow"><input type="file" id="file" accept=".bplugin">'+button('import','导入','primary')+'</div></section>'+
+    '<section class="tool-card"><h3>插件恢复</h3><p>插件反复出错时会自动停用，避免影响播放器。</p>'+
+    '<div class="devrow"><span>'+(data.safeMode?'安全模式已开启':'安全模式')+'</span>'+button('safeMode',data.safeMode?'关闭安全模式':'开启安全模式','small')+'</div>'+
+    '<div class="devrow"><span>插件异常记录</span>'+button('clearFailures','清除并允许重试','small')+'</div></section>'+
+    '<details class="advanced"><summary>高级工具</summary><div class="advanced-body">'+
+    '<div class="devrow"><span>开发者模式</span>'+button('developer',data.developer?'关闭':'开启','small')+'</div>'+
+    (data.developer?'<div class="devrow"><input id="slug" type="text" placeholder="插件标识，例如 my-player">'+button('template','创建模板','small')+'</div>':'')+
+    '<div class="devrow"><span>刷新本地目录</span>'+button('scan','刷新','small')+'</div>'+
+    '<pre>'+esc([...data.errors,...data.logs].slice(-20).join('\n')||'暂无记录')+'</pre></div></details>'+
+    '<div class="danger" id="error"></div></div>'
+  if(!modal.open)modal.showModal()
+}
+window.addEventListener('message',event=>{
+  if(event.source!==parent)return
+  if(event.data?.type==='betterbili-theme'){
+    setTheme(event.data.theme)
+    return
+  }
+  if(event.origin!=='https://bilipc.bilibili.com'||event.data?.type!=='market-response')return
+  const callback=requests.get(event.data.id)
+  if(callback){
+    requests.delete(event.data.id)
+    callback(event.data)
+  }
+})
+async function request(payload){
+  if(window===parent){
+    if(payload?.action==='openExternal'){
+      if(payload.url!=='https://github.com/IncrFunc/BetterBili')throw Error('不支持的链接')
+      window.open(payload.url,'_blank','noopener')
+      return data
+    }
+    const response=await fetch(payload?'change':'state',payload?{
+      method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)
+    }:{})
+    const json=await response.json()
+    if(!response.ok)throw Error(json.error||'请求失败')
+    return json
+  }
+  return new Promise((resolve,reject)=>{
+    const id=++serial,timeout=setTimeout(()=>{
+      requests.delete(id)
+      reject(Error('请重新打开插件市场'))
+    },8000)
+    requests.set(id,result=>{
+      clearTimeout(timeout)
+      result.error?reject(Error(result.error)):resolve(result.value)
+    })
+    parent.postMessage({type:'market-request',id,payload},'https://bilipc.bilibili.com')
+  })
+}
+async function change(action,slug){
+  if(busy)return
+  const plugin=data.catalog.find(item=>item.slug===slug)
+  if(action==='update'&&plugin?.addedPermissions?.length){
+    details(slug,false,true)
+    return
+  }
+  const confirmedUpdate=action==='update-confirm'
+  if(confirmedUpdate)action='update'
+  const payload={action,slug,hash:plugin?.hash}
+  busy=true
+  try{
+    if(action==='developer')payload.value=!data.developer
+    if(action==='safeMode')payload.value=!data.safeMode
+    if(action==='template')payload.slug=el('slug').value.trim()
+    if(action==='settings')payload.value=collectSettings(plugin)
+    if(confirmedUpdate)payload.value={approvePermissions:true}
+    if(action==='import'){
+      const file=el('file').files[0]
+      if(!file||file.size>8388608)throw Error('请选择一个 8 MiB 以内的插件包')
+      payload.value=await file.text()
+    }
+    data=await request(action==='scan'?undefined:payload)
+    if(['import','template'].includes(action)){
+      owned=false
+      el('query').value=''
+    }
+    if(['developer','scan','safeMode','clearFailures'].includes(action)){
+      render()
+      tools()
+      return
+    }
+    modal.close()
+    render()
+    notify(({
+      template:'模板已创建',pack:'已重新打包',import:'已导入，请在列表中确认安装',settings:'设置已保存',
+      reload:'已重新加载',update:'已更新并启用',install:'已安装并启用',enable:'已启用',disable:'已停用',uninstall:'已卸载'
+    })[action]||'操作完成')
+  }catch(error){
+    if(modal.open)el('error').textContent=error.message
+    else notify(error.message)
+  }finally{
+    busy=false
+  }
+}
+document.addEventListener('click',async event=>{
+  const link=event.target.closest('#github')
+  if(!link)return
+  event.preventDefault()
+  try{
+    await request({action:'openExternal',url:link.href})
+  }catch(error){
+    notify(error.message)
+  }
+})
+document.addEventListener('click',event=>{
+  const control=event.target.closest('button')
+  if(!control||busy)return
+  if(control.id==='back'){
+    parent.postMessage('betterbili-close','https://bilipc.bilibili.com')
+    return
+  }
+  if(control.dataset.action==='close')return modal.close()
+  if(!data)return
+  if(control.id==='tools')return tools()
+  if(control.id==='all'||control.id==='mine'){
+    owned=control.id==='mine'
+    el('query').value=''
+    render()
+    return
+  }
+  const id=control.closest('[data-id]')?.dataset.id,action=control.dataset.action
+  if(action==='detail'||action==='confirm')return details(id,action==='confirm')
+  if(action==='tools')return tools()
+  if(action)change(action,id)
+})
+el('query').oninput=()=>{if(data)render()}
+async function refresh(){
+  try{
+    data=await request()
+    render()
+  }catch(error){
+    el('cards').textContent='暂时无法读取插件，请稍后再试。'
+  }
+}
+window.addEventListener('focus',()=>{if(!busy&&!modal.open)refresh()})
+document.addEventListener('keydown',event=>{
+  if(event.key==='Escape'&&!modal.open&&!el('query').value)
+    parent.postMessage('betterbili-close','https://bilipc.bilibili.com')
+})
+if(window!==parent)el('back').hidden=false
+refresh()
+</script>
+</body>
+</html>

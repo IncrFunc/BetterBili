@@ -1,0 +1,12 @@
+{
+  "product": "BetterBili",
+  "name": "BetterBili.Core",
+  "version": "1.0.1",
+  "sdk_version": "1.0.1",
+  "abi": 2,
+  "client_version": "1.0.1",
+  "protocol_version": 1,
+  "plugin_api_level": 1,
+  "resource_manifest_version": 2,
+  "scope": "player"
+}

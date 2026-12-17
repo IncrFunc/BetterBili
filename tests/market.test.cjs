@@ -1,0 +1,122 @@
+'use strict'
+const assert=require('node:assert/strict')
+const fs=require('node:fs')
+const os=require('node:os')
+const path=require('node:path')
+const {chromium}=require('playwright')
+const {storage}=require('../framework/catalog.cjs')
+const {serve}=require('../framework/market-server.cjs')
+async function main(){
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'betterbili-player-market-'))
+  const store=storage(root,null,null,require('../framework/platform.cjs'))
+  const packagePath=path.join(root,'quick-replay-1.0.0.bplugin')
+  const speedPath=path.join(root,'speed-plus-1.0.0.bplugin')
+  fs.writeFileSync(packagePath,JSON.stringify(store.ext.folder(path.resolve(__dirname,'../examples/quick-replay')),null,2))
+  fs.writeFileSync(speedPath,JSON.stringify(store.ext.folder(path.resolve(__dirname,'../examples/speed-plus')),null,2))
+  const browser=await chromium.launch({channel:'msedge',headless:true})
+  let server
+  try{
+    const url=await new Promise(resolve=>{server=serve(store,fs.readFileSync(path.resolve(__dirname,'../market.html'),'utf8'),resolve)})
+    const page=await browser.newPage({viewport:{width:1080,height:760}})
+    page.setDefaultTimeout(5000)
+    await page.goto(url)
+    await page.locator('.blank').waitFor()
+    assert.match(await page.locator('.blank').innerText(),/没有可显示的播放器插件/)
+    assert.equal(await page.locator('#help').count(),0)
+    assert.equal(await page.locator('#github').getAttribute('href'),'https://github.com/IncrFunc/BetterBili')
+    await page.evaluate(()=>{
+      window.__openedLink=null
+      window.open=url=>{window.__openedLink=url}
+    })
+    await page.click('#github')
+    await page.waitForFunction(()=>window.__openedLink)
+    assert.equal(await page.evaluate(()=>window.__openedLink),'https://github.com/IncrFunc/BetterBili')
+    assert.equal(page.url(),url)
+    assert.equal(await page.locator('.hero').count(),0)
+    assert.equal(await page.locator('.section-head').count(),0)
+    assert.equal(await page.getByText('播放器扩展',{exact:true}).count(),0)
+    assert.equal(await page.locator('#back').isHidden(),true)
+    await page.evaluate(()=>window.dispatchEvent(new MessageEvent('message',{
+      source:window,data:{type:'betterbili-theme',theme:'dark'}
+    })))
+    assert.equal(await page.locator('html').getAttribute('data-theme'),'dark')
+    await page.evaluate(()=>window.dispatchEvent(new MessageEvent('message',{
+      source:window,data:{type:'betterbili-theme',theme:'light'}
+    })))
+    assert.equal(await page.locator('html').getAttribute('data-theme'),'light')
+    await page.click('#tools')
+    await page.setInputFiles('#file',speedPath)
+    let response=page.waitForResponse(item=>item.url()===url+'change')
+    await page.click('dialog [data-action=import]')
+    await response
+    await page.locator('dialog').waitFor({state:'hidden'})
+    const speedCard=page.locator('article[data-id=speed-plus]')
+    await speedCard.waitFor()
+    assert.equal(await speedCard.locator('.art img[src^="data:image/svg+xml;base64,"]').count(),1)
+    assert.equal(await speedCard.locator('.art').innerText(),'')
+    await page.click('#tools')
+    await page.setInputFiles('#file',packagePath)
+    response=page.waitForResponse(item=>item.url()===url+'change')
+    await page.click('dialog [data-action=import]')
+    await response
+    await page.locator('dialog').waitFor({state:'hidden'})
+    const card=page.locator('article[data-id=quick-replay]')
+    await card.waitFor()
+    await card.locator('[data-action=detail]').last().click()
+    const detailText=await page.locator('dialog').innerText()
+    assert.match(detailText,/重听一句|回退/)
+    assert.doesNotMatch(detailText,/player\.control|SHA|摘要|权限|主题/i)
+    assert.doesNotMatch(detailText,/[0-9a-f]{64}/i)
+    response=page.waitForResponse(item=>item.url()===url+'change')
+    await page.click('dialog [data-action=install]')
+    await response
+    await page.locator('dialog').waitFor({state:'hidden'})
+    await card.locator('[data-action=detail]').last().click()
+    assert.equal(await page.locator('dialog [data-setting=seconds]').count(),1)
+    await page.fill('dialog [data-setting=seconds]','8')
+    response=page.waitForResponse(item=>item.url()===url+'change')
+    await page.click('dialog [data-action=settings]')
+    await response
+    assert.equal(store.ext.active()[0].config.seconds,8)
+    const current=store.ext.folder(path.resolve(__dirname,'../examples/quick-replay'))
+    const permissionUpdate=store.ext.pack({...current.manifest,version:'1.1.0',permissions:[...current.manifest.permissions,'data']},
+      current.source,current.assets)
+    fs.writeFileSync(path.join(root,'packages','quick-replay-1.1.0.bplugin'),JSON.stringify(permissionUpdate,null,2))
+    await page.reload()
+    await card.waitFor()
+    await card.locator('[data-action=detail]').last().click()
+    await page.click('dialog [data-action=update]')
+    const permissionText=await page.locator('dialog').innerText()
+    assert.match(permissionText,/确认新增能力/)
+    assert.match(permissionText,/保存插件数据/)
+    assert.doesNotMatch(permissionText,/player\.control|data|权限/i)
+    response=page.waitForResponse(item=>item.url()===url+'change')
+    await page.click('dialog [data-action=update-confirm]')
+    await response
+    assert.equal(store.snapshot().catalog.find(item=>item.slug==='quick-replay').current,'1.1.0')
+    await card.locator('[data-action=detail]').last().click()
+    await page.click('dialog [data-action=close]')
+    await page.click('#tools')
+    response=page.waitForResponse(item=>item.url()===url+'change')
+    await page.click('dialog [data-action=safeMode]')
+    await response
+    assert.equal(store.snapshot().safeMode,true)
+    assert.deepEqual(store.ext.active(),[])
+    response=page.waitForResponse(item=>item.url()===url+'change')
+    await page.click('dialog [data-action=safeMode]')
+    await response
+    assert.equal(store.snapshot().safeMode,false)
+    await page.click('dialog [data-action=close]')
+    response=page.waitForResponse(item=>item.url()===url+'change')
+    await card.locator('[data-action=detail]').last().click()
+    await page.click('dialog [data-action=disable]')
+    await response
+    assert.equal(store.snapshot().installed['quick-replay'],false)
+    console.log('PASS player market: import, friendly details, install, settings, theme, safe mode and disable')
+  }finally{
+    await browser.close()
+    server?.close()
+    fs.rmSync(root,{recursive:true,force:true})
+  }
+}
+main().catch(error=>{console.error(error);process.exitCode=1})

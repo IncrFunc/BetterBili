@@ -1,0 +1,33 @@
+{
+  "manifest": {
+    "manifest_version": 1,
+    "slug": "quick-replay",
+    "name": "重听一句",
+    "version": "1.0.0",
+    "author": "BetterBili",
+    "description": "回退指定秒数，适合重听台词或歌词。",
+    "help": "安装后在播放窗口左上角显示按钮，按 Alt + R 也可以回退。秒数可在插件配置中修改。",
+    "category": "社区插件",
+    "entry": "index.js",
+    "permissions": [
+      "hotkey",
+      "player.control",
+      "storage",
+      "ui"
+    ],
+    "api_level": 1,
+    "settings": [
+      {
+        "key": "seconds",
+        "type": "number",
+        "label": "回退秒数",
+        "min": 1,
+        "max": 60,
+        "step": 1,
+        "default": 5
+      }
+    ]
+  },
+  "source": "let seconds = 5\n\nplugin.onConfig(config => {\n  seconds = Number(config.seconds) || 5\n})\n\nplugin.onLoad(async () => {\n  seconds = Number(plugin.getConfig('seconds', 5)) || 5\n  await bili.ui.addButton(`回退 ${seconds} 秒`, () => bili.player.seekBy(-seconds))\n  await bili.hotkey.register('Alt+KeyR', () => bili.player.seekBy(-seconds))\n})\n",
+  "sha256": "b181ad5b4c630325afb8c70bc6af026ae06d24aee74492cc5e715f5aa8266877"
+}
