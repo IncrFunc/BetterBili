@@ -1,6 +1,6 @@
-# BetterBili.Core 1.0.1
+# BetterBili.Core 1.0.2
 
-`BetterBili.Core.dll` 是 Windows x64 的 C++20 原生核心，版本 `1.0.1`，SDK `1.0.1`，ABI `2`。它不内嵌 QuickJS 或 WebView2。插件脚本由客户端 Electron 的 Chromium/V8 执行，Core 负责原生校验、状态、播放计算和内嵌框架资源。
+`BetterBili.Core.dll` 是 Windows x64 的 C++20 原生核心，版本 `1.0.2`，SDK `1.0.2`，ABI `2`。它不内嵌 QuickJS 或 WebView2。插件脚本由客户端 Electron 的 Chromium/V8 执行，Core 负责原生校验、状态、播放计算和内嵌框架资源。
 
 ## 发布产物
 
@@ -9,7 +9,7 @@
 - `native/bin/` 保存构建中间产物和 `BetterBili.TestHost.exe`。
 - `release/` 会在每次构建后清理为只包含 Core DLL。
 
-Core 内嵌 13 项资源，详见 [资源清单](../docs/resource-manifest.json)。资源不包含示例插件、`.bplugin`、主题、页面或外部桥接脚本。
+Core 内嵌 20 项资源，详见 [资源清单](../docs/resource-manifest.json)。资源不包含示例插件、`.bplugin`、主题插件、自定义插件页面或外部桥接脚本。
 
 ## N-API
 
@@ -24,7 +24,7 @@ Core 内嵌 13 项资源，详见 [资源清单](../docs/resource-manifest.json)
 | 状态 | `stateLoad`、`stateSave` |
 | 文件 | `readFile`、`writeFile` |
 
-`buildInfo()` 返回 `{version, sdkVersion, abi, clientVersion, resourceCount}`。`resourceNames()` 当前返回 13 项名称。`verifyResources()` 会重新计算每项内嵌资源的 SHA-256。
+`buildInfo()` 返回 `{version, sdkVersion, abi, clientVersion, resourceCount}`。`resourceNames()` 当前返回 20 项名称。`verifyResources()` 会重新计算每项内嵌资源的 SHA-256。
 
 `validateConfig(configJson, manifestJson?)` 校验配置对象。传入规范化清单时，会同时校验声明字段、类型、范围和选项。
 

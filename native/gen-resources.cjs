@@ -29,7 +29,9 @@ for(const item of manifest.resources){
   if(banned.has(name)||/(^|\/)(examples|plugins|plugins_dev)(\/|$)/i.test(name)||/\.bplugin$/i.test(name))fail('禁止打包插件或外部桥接资源: '+name)
   const file=path.join(rootDir,...source.split('/'))
   if(!fs.existsSync(file)||!fs.statSync(file).isFile())fail('资源不存在: '+source)
-  const data=fs.readFileSync(file),sha256=crypto.createHash('sha256').update(data).digest('hex')
+  const data=name==='market.html'?Buffer.from(require('../market/build.cjs')()):
+    name==='adapters/router.cjs'?Buffer.from(require('../market/build.cjs').routeModule()):fs.readFileSync(file)
+  const sha256=crypto.createHash('sha256').update(data).digest('hex')
   entries.push({name,path:source,kind:item.kind,size:data.length,sha256,data})
 }
 entries.sort((a,b)=>a.name.localeCompare(b.name,'en'))

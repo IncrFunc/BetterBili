@@ -17,24 +17,24 @@ assert.equal(fs.readFileSync(path.join(root,'artifacts','BetterBili.Core.dll.sha
 for(const args of [[],['--self-test']]){
   const result=spawnSync(host,args,{encoding:'utf8',windowsHide:true})
   assert.equal(result.status,0,result.stdout+result.stderr)
-  assert.match(result.stdout,/PASS self-test version=1\.0\.1 abi=2 resources=verified plugins=0/)
+  assert.match(result.stdout,/PASS self-test version=1\.0\.2 abi=2 resources=verified plugins=0/)
 }
 const addon={exports:{}}
 process.dlopen(addon,dll)
 const core=addon.exports
 const methods=['abi','version','sdkVersion','clientVersion','buildInfo','marketHtml','playerAnalyze','resource','resourceBase64','resourceNames','resourceManifest','verifyResources','validatePackage','validateConfig','stateLoad','stateSave','readFile','writeFile']
 assert.deepEqual(Object.keys(core).sort(),[...methods].sort())
-assert.deepEqual({...core.buildInfo()},{version:'1.0.1',sdkVersion:'1.0.1',abi:2,clientVersion:'1.0.1',resourceCount:13})
-const expected=['client.version','framework/bootstrap.cjs','framework/catalog.cjs','framework/loader.cjs','framework/platform.cjs','framework/sidebar.cjs','market.html','sdk/client.cjs','sdk/controls.cjs','sdk/index.d.ts','sdk/runtime.cjs','sdk/worker.cjs','version.json']
+assert.deepEqual({...core.buildInfo()},{version:'1.0.2',sdkVersion:'1.0.2',abi:2,clientVersion:'1.0.2',resourceCount:20})
+const expected=["adapters/player.cjs","adapters/router.cjs","adapters/sidebar.cjs","adapters/theme.cjs","client.version","framework/bootstrap.cjs","framework/loader.cjs","market.html","platform/config.cjs","platform/manager.cjs","platform/package.cjs","platform/recovery.cjs","platform/rules.cjs","platform/storage.cjs","sdk/client.cjs","sdk/controls.cjs","sdk/index.d.ts","sdk/runtime.cjs","sdk/worker.cjs","version.json"]
 assert.deepEqual([...core.resourceNames()].sort(),expected)
-for(const name of expected)assert.equal(core.resource(name),fs.readFileSync(path.join(root,...name.split('/')),'utf8'),name)
+for(const name of expected)assert.equal(core.resource(name),name==='market.html'?require('../market/build.cjs')():name==='adapters/router.cjs'?require('../market/build.cjs').routeModule():fs.readFileSync(path.join(root,...name.split('/')),'utf8'),name)
 assert.equal(core.verifyResources().ok,true)
-assert(!core.resourceNames().some(name=>/theme|pages|bridge|examples|plugins|\.bplugin$/i.test(name)))
+assert(!core.resourceNames().some(name=>/pages|bridge|examples|plugins|\.bplugin$/i.test(name)))
 const binary=fs.readFileSync(dll)
 for(const marker of ['bili.theme','theme.global','theme.page','ui.page','pages.cjs','bili.plugins','plugins.services','bridge.js']){
   assert(!binary.includes(Buffer.from(marker,'utf8')),'DLL 包含播放器范围外标记: '+marker)
 }
-const platform=require('../framework/platform.cjs')(root)
+const platform=require('../platform/manager.cjs')(root)
 for(const id of ['quick-replay','speed-plus']){
   const pkg=platform.folder(path.join(root,'examples',id))
   const checked=core.validatePackage(JSON.stringify(pkg),pkg.sha256)
@@ -85,4 +85,4 @@ try{
   assert.equal(core.writeFile(written,'player-only').ok,true)
   assert.equal(core.readFile(written,100).data,'player-only')
 }finally{fs.rmSync(temp,{recursive:true,force:true})}
-console.log(`PASS native player Core: ABI 2, 13 resources, SHA-256 ${sha}`)
+console.log(`PASS native player Core: ABI 2, ${expected.length} resources, SHA-256 ${sha}`)

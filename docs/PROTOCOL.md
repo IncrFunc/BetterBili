@@ -1,14 +1,14 @@
 # BetterBili 插件协议 1
 
-本文档是 BetterBili 1.0.1 的冻结协议。插件包、宿主和 SDK 必须使用同一组版本边界。
+本文档是 BetterBili 1.0.2 的冻结协议。插件包、宿主和 SDK 必须使用同一组版本边界。
 
 | 边界 | 冻结值 |
 | --- | --- |
 | `.bplugin` 协议 | `manifest_version: 1` |
 | 插件 API | `API Level 1` |
 | Core ABI | `2` |
-| Core 版本 | `1.0.1` |
-| SDK 版本 | `1.0.1` |
+| Core 版本 | `1.0.2` |
+| SDK 版本 | `1.0.2` |
 
 Core 和 SDK 的补丁版本不改变协议。包结构、清单语义、权限或运行时消息需要变化时，必须提升对应边界版本。
 
@@ -121,4 +121,4 @@ API Level 1 会在插件市场中显示 `icon` 和 `preview`。插件代码没�
 - 改变 DLL 导出或宿主二进制调用时提升 ABI。
 - 改变包顶层结构、清单字段集合或规范化摘要算法时提升 `manifest_version`。
 
-协议 1 的正式字段集合由 `native/package.cpp` 和 `framework/platform.cjs` 同时校验。新增或删除字段时必须同步修改两处、类型声明、测试和本文档。
+协议 1 的正式字段集合由 `native/package.cpp` 和 `platform/package.cjs` 同时校验。配置与通用字段规则见 `platform/config.cjs` 和 `platform/rules.cjs`。新增或删除字段时必须同步修改两处、类型声明、测试和本文档。

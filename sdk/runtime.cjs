@@ -1,9 +1,10 @@
 'use strict'
 // Trusted host code. Runs in the player document's isolated world.
-module.exports=function runtime(target,client,workerHost,controls,nativePlayer=false){
+module.exports=function runtime(target,client,workerHost,controls,playerAdapter,nativePlayer=false){
   if(location.origin+location.pathname!==target||window.__betterBiliRuntime)return
   const running=new Map(),keys=new Map(),reports=[]
-  const ui=controls?.()
+  const {activeVideo,showSpeed,hideDanmaku,menu}=playerAdapter()
+  const ui=controls(menu)
   let deliver,closed=false,clock
   function report(plugin,type,value){
     if(!plugin.source)return
@@ -53,13 +54,6 @@ module.exports=function runtime(target,client,workerHost,controls,nativePlayer=f
   function playbackSpeed(video){
     return clock?.video===video&&video.playbackRate===0?clock.nominal:video.playbackRate
   }
-  function showSpeed(video,rate){
-    const container=video.closest?.('.bpx-player-container')||document
-    const result=container.querySelector?.('.bpx-player-ctrl-playbackrate-result')
-    if(!result)return
-    const value=Number(rate.toFixed(2))
-    result.textContent=Number.isInteger(value)?value.toFixed(1):String(value)
-  }
   function releaseClock(){
     if(!clock)return
     const {video,previous,changed}=clock
@@ -85,9 +79,6 @@ module.exports=function runtime(target,client,workerHost,controls,nativePlayer=f
     video.addEventListener('ended',releaseClock)
     video.addEventListener('ratechange',changed)
     return clock.token
-  }
-  function activeVideo(){
-    return [...document.querySelectorAll('video')].find(video=>video.clientWidth&&Number.isFinite(video.duration))
   }
   function video(){
     const current=activeVideo()
@@ -253,11 +244,7 @@ module.exports=function runtime(target,client,workerHost,controls,nativePlayer=f
         case 'toast':return toast(first)
         case 'danmaku':
           danmaku?.remove()
-          if(first===false){
-            danmaku=document.createElement('style')
-            danmaku.textContent='.bpx-player-render-dm-wrap,.bpx-player-row-dm-wrap{visibility:hidden!important}'
-            document.head.append(danmaku)
-          }
+          danmaku=first===false?hideDanmaku():null
           return
         case 'releaseClock':
           if(clock?.owner===id&&clock.token===first)releaseClock()

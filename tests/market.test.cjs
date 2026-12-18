@@ -4,19 +4,19 @@ const fs=require('node:fs')
 const os=require('node:os')
 const path=require('node:path')
 const {chromium}=require('playwright')
-const {storage}=require('../framework/catalog.cjs')
+const manager=require('../platform/manager.cjs')
 const {serve}=require('../framework/market-server.cjs')
 async function main(){
   const root=fs.mkdtempSync(path.join(os.tmpdir(),'betterbili-player-market-'))
-  const store=storage(root,null,null,require('../framework/platform.cjs'))
+  const store=manager(root)
   const packagePath=path.join(root,'quick-replay-1.0.0.bplugin')
   const speedPath=path.join(root,'speed-plus-1.0.0.bplugin')
-  fs.writeFileSync(packagePath,JSON.stringify(store.ext.folder(path.resolve(__dirname,'../examples/quick-replay')),null,2))
-  fs.writeFileSync(speedPath,JSON.stringify(store.ext.folder(path.resolve(__dirname,'../examples/speed-plus')),null,2))
+  fs.writeFileSync(packagePath,JSON.stringify(store.folder(path.resolve(__dirname,'../examples/quick-replay')),null,2))
+  fs.writeFileSync(speedPath,JSON.stringify(store.folder(path.resolve(__dirname,'../examples/speed-plus')),null,2))
   const browser=await chromium.launch({channel:'msedge',headless:true})
   let server
   try{
-    const url=await new Promise(resolve=>{server=serve(store,fs.readFileSync(path.resolve(__dirname,'../market.html'),'utf8'),resolve)})
+    const url=await new Promise(resolve=>{server=serve(store,require('../market/build.cjs')(),resolve)})
     const page=await browser.newPage({viewport:{width:1080,height:760}})
     page.setDefaultTimeout(5000)
     await page.goto(url)
@@ -36,14 +36,10 @@ async function main(){
     assert.equal(await page.locator('.section-head').count(),0)
     assert.equal(await page.getByText('播放器扩展',{exact:true}).count(),0)
     assert.equal(await page.locator('#back').isHidden(),true)
-    await page.evaluate(()=>window.dispatchEvent(new MessageEvent('message',{
-      source:window,data:{type:'betterbili-theme',theme:'dark'}
-    })))
-    assert.equal(await page.locator('html').getAttribute('data-theme'),'dark')
-    await page.evaluate(()=>window.dispatchEvent(new MessageEvent('message',{
-      source:window,data:{type:'betterbili-theme',theme:'light'}
-    })))
-    assert.equal(await page.locator('html').getAttribute('data-theme'),'light')
+    await page.emulateMedia({colorScheme:'dark'})
+    assert.equal(await page.locator('html').evaluate(el=>getComputedStyle(el).colorScheme),'dark')
+    await page.emulateMedia({colorScheme:'light'})
+    assert.equal(await page.locator('html').evaluate(el=>getComputedStyle(el).colorScheme),'light')
     await page.click('#tools')
     await page.setInputFiles('#file',speedPath)
     let response=page.waitForResponse(item=>item.url()===url+'change')
@@ -77,9 +73,9 @@ async function main(){
     response=page.waitForResponse(item=>item.url()===url+'change')
     await page.click('dialog [data-action=settings]')
     await response
-    assert.equal(store.ext.active()[0].config.seconds,8)
-    const current=store.ext.folder(path.resolve(__dirname,'../examples/quick-replay'))
-    const permissionUpdate=store.ext.pack({...current.manifest,version:'1.1.0',permissions:[...current.manifest.permissions,'data']},
+    assert.equal(store.active()[0].config.seconds,8)
+    const current=store.folder(path.resolve(__dirname,'../examples/quick-replay'))
+    const permissionUpdate=store.pack({...current.manifest,version:'1.1.0',permissions:[...current.manifest.permissions,'data']},
       current.source,current.assets)
     fs.writeFileSync(path.join(root,'packages','quick-replay-1.1.0.bplugin'),JSON.stringify(permissionUpdate,null,2))
     await page.reload()
@@ -101,7 +97,7 @@ async function main(){
     await page.click('dialog [data-action=safeMode]')
     await response
     assert.equal(store.snapshot().safeMode,true)
-    assert.deepEqual(store.ext.active(),[])
+    assert.deepEqual(store.active(),[])
     response=page.waitForResponse(item=>item.url()===url+'change')
     await page.click('dialog [data-action=safeMode]')
     await response
@@ -112,6 +108,18 @@ async function main(){
     await page.click('dialog [data-action=disable]')
     await response
     assert.equal(store.snapshot().installed['quick-replay'],false)
+    await card.locator('[data-action=detail]').last().click()
+    await page.click('dialog [data-action=confirm]')
+    await page.click('dialog [data-action=uninstall]')
+    await page.locator('dialog').waitFor({state:'hidden'})
+    assert.equal(Object.hasOwn(store.snapshot().installed,'quick-replay'),false)
+    await page.click('#mine')
+    await page.locator('.blank').waitFor()
+    await page.click('#all')
+    await page.fill('#query','quick-nonexistent')
+    await page.locator('.blank').waitFor()
+    await page.fill('#query','')
+    await card.waitFor()
     console.log('PASS player market: import, friendly details, install, settings, theme, safe mode and disable')
   }finally{
     await browser.close()

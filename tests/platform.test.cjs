@@ -15,8 +15,8 @@ function install(api,root,pkg){
 }
 const root=fs.mkdtempSync(path.join(os.tmpdir(),'betterbili-player-platform-'))
 try{
-  const api=require('../framework/platform.cjs')(root)
-  assert.deepEqual(api.info(),{version:'1.0.1',sdkVersion:'1.0.1',apiLevel:1,clientVersion:'1.0.1',
+  const api=require('../platform/manager.cjs')(root)
+  assert.deepEqual(api.info(),{version:'1.0.2',sdkVersion:'1.0.2',apiLevel:1,clientVersion:'1.0.2',
     permissions:['player.read','player.control','video.read','danmaku.control','ui','hotkey','storage','data']})
   assert.throws(()=>api.pack(manifest('theme-attempt',{permissions:['theme.global']}),'plugin.onLoad(()=>{})'),/未知权限/)
   const settings=manifest('settings-demo',{settings:[
@@ -130,5 +130,10 @@ try{
   api.change({action:'clearFailures'})
   assert.equal(api.snapshot().safeMode,false)
   assert(!Object.keys(api.snapshot().failures).length)
+  const packagesDir=path.join(root,'packages')
+  for(let i=0;i<100;i++)fs.writeFileSync(path.join(packagesDir,'000-'+i+'.txt'),'')
+  const last=api.pack(manifest('zzz-visible'),'plugin.onLoad(()=>{})')
+  fs.writeFileSync(path.join(packagesDir,'zzz-visible.bplugin'),JSON.stringify(last))
+  assert(api.snapshot().catalog.some(item=>item.slug==='zzz-visible'))
   console.log('PASS player platform: package, settings, data, compatibility, quarantine and safe mode')
 }finally{fs.rmSync(root,{recursive:true,force:true})}

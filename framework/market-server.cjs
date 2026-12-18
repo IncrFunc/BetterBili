@@ -29,7 +29,8 @@ function serve(store,html,open){
         body+=chunk
         if(body.length>9000000)return send(413,{})
       }
-      send(200,store.change(JSON.parse(body)))
+      store.change(JSON.parse(body))
+      send(200,store.snapshot())
     }catch(error){send(400,{error:error.message})}
   })
   server.listen(0,'127.0.0.1',()=>{

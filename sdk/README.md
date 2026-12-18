@@ -1,6 +1,6 @@
-# BetterBili SDK 1.0.1
+# BetterBili SDK 1.0.2
 
-SDK 1.0.1 只服务播放器插件。插件入口是 `index.js`，脚本在独立 Worker 中运行，只能通过 `plugin` 和 `bili` 两个对象访问宿主能力。冻结协议见 [PROTOCOL.md](../docs/PROTOCOL.md)。
+SDK 1.0.2 只服务播放器插件。插件入口是 `index.js`，脚本在独立 Worker 中运行，只能通过 `plugin` 和 `bili` 两个对象访问宿主能力。冻结协议见 [PROTOCOL.md](../docs/PROTOCOL.md)。
 
 ## 最小插件
 
@@ -18,7 +18,7 @@ SDK 1.0.1 只服务播放器插件。插件入口是 `index.js`，脚本在独�
   "entry": "index.js",
   "permissions": ["player.control"],
   "api_level": 1,
-  "sdk_versions": ">=1.0.1"
+  "sdk_versions": ">=1.0.2"
 }
 ```
 
@@ -41,7 +41,7 @@ plugin.onLoad(async () => {
 | `permissions` | 只能使用下表权限 |
 | `api_level` | 当前只支持 `1` |
 | `client_versions` | 可选的客户端版本范围 |
-| `sdk_versions` | 可选的 SDK 版本范围，例如 `>=1.0.1` |
+| `sdk_versions` | 可选的 SDK 版本范围，例如 `>=1.0.2` |
 | `settings` | 可选配置声明，最多 32 项，需要 `storage` 权限 |
 | `icon` | 可选的插件图标路径，必须指向包内 `assets/` 下的图片 |
 

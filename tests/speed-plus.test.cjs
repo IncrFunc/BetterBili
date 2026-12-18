@@ -19,11 +19,9 @@ async function main() {
     await page.waitForFunction(() => Number.isFinite(document.querySelector('video').duration))
 
     const loader = require('../framework/loader.cjs')
-    const platform = require('../framework/platform.cjs')(path.resolve(__dirname, '..'))
+    const platform = require('../platform/manager.cjs')(path.resolve(__dirname, '..'))
     const pkg = platform.folder(path.resolve(__dirname, '../examples/speed-plus'))
-    const embeddedRuntime = loader.runtimeCode(name =>
-      fs.readFileSync(path.resolve(__dirname, '../sdk', name + '.cjs'), 'utf8')
-    )
+    const embeddedRuntime = loader.runtimeCode()
     await page.evaluate(
       `(${embeddedRuntime})(location.href);` +
       loader.application([{ ...pkg, config: { custom: 1.25 } }])

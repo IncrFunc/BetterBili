@@ -1,20 +1,19 @@
 'use strict'
 // Framework host orchestration embedded in BetterBili.Core.dll.
-const {storage}=require('./catalog.cjs')
-const platform=require('./platform.cjs')
-const sidebarModule=require('./sidebar.cjs')
+const platform=require('../platform/manager.cjs')
+const sidebarModule=require('../adapters/sidebar.cjs')
+const nativeRoute=require('../adapters/router.cjs')
 
-function runtimeCode(read){
-  const source=typeof read==='function'?read:name=>require('../sdk/'+name+'.cjs')
-  const pieces=['client','worker','controls','runtime'].map(name=>{
-    const value=source(name)
-    if(typeof value==='function')return value.toString()
-    const module={exports:{}}
-    Function('module','exports',String(value)+'\nreturn module.exports')(module,module.exports)
-    if(typeof module.exports!=='function')throw Error('SDK 资源不是可执行函数: '+name)
-    return module.exports.toString()
-  })
-  return '(target,nativePlayer)=>('+pieces[3]+')(target,'+pieces.slice(0,3).join(',')+',nativePlayer)'
+const theme=require('../adapters/theme.cjs')
+const playerAdapter=require('../adapters/player.cjs')
+const runtime=require('../sdk/runtime.cjs')
+const client=require('../sdk/client.cjs')
+const worker=require('../sdk/worker.cjs')
+const controls=require('../sdk/controls.cjs')
+
+function runtimeCode(){
+  const modules=[client,worker,controls,playerAdapter].join(',')
+  return '(target,nativePlayer)=>('+runtime+')(target,'+modules+',nativePlayer)'
 }
 function application(community,force){
   const list=[]
@@ -24,50 +23,53 @@ function application(community,force){
   }
   return 'window.__betterBiliRuntime.apply(['+list.join(',')+'],'+JSON.stringify(force||null)+')'
 }
-function attach(electron,argv,render,target,storageFactory,html,sidebar,platformFactory,applicationFactory,options){
-  options=options||{}
+function marketCode(html,initial){
+  const script=html.match(/<script id="market-vue">([\s\S]*?)<\/script>/)?.[1]
+  const css=html.match(/<style>([\s\S]*?)<\/style>/)?.[1]
+  if(!script||!css)throw Error('插件市场组件资源不完整')
+  return '(()=>{'+script+'\n('+sidebarModule+')('+JSON.stringify(css)+','+initial+','+theme+',Market.mount)})()'
+}
+function start(options={}){
+  const {electron,core,resources}=options
+  const argv=Array.isArray(options.argv)?options.argv:[]
   if(argv.includes('--betterbili-off'))return false
-  const log=typeof options.log==='function'?options.log:function(){}
-  const root=options.root||require('path').join(require('path').dirname(require('path').resolve(process.execPath)),'BetterBili')
-  const core=options.core&&typeof options.core==='object'?options.core:null
-  if(core){
-    globalThis.__betterBiliCore=core
-    if(!html&&typeof core.resource==='function')html=core.resource('market.html')||''
-  }
+  if(!electron||typeof electron!=='object')throw Error('需要 Electron 主进程环境')
+  const log=typeof options.log==='function'?options.log:()=>{}
+  const path=require('path')
+  const root=options.root||path.join(path.dirname(path.resolve(process.execPath)),'BetterBili')
+  const html=resources?.text?.('market.html')||core?.resource?.('market.html')
   if(!html)throw Error('缺少插件市场资源 market.html')
-  let installed={},store
-  try{store=storageFactory(root,null,null,platformFactory)}
-  catch(error){log('初始化存储失败: '+String(error?.message||error));return false}
-  try{installed=store.snapshot().installed}
-  catch(error){log('读取插件状态失败: '+String(error?.message||error));return false}
+  const render=runtimeCode()
+  const target='https://bilipc.bilibili.com/player.html'
+  const store=platform(root,core)
   const documents=new Map(),attached=new WeakSet()
   const playerPage=page=>!page.isDestroyed()&&page.getURL().split(/[?#]/)[0]===target
   const execute=(page,code)=>page.executeJavaScriptInIsolatedWorld(1228,[{code}])
   function note(scope,error){
     const message=String(error?.message||error)
-    try{store.ext.log(scope,message)}catch{}
+    try{store.log(scope,message)}catch{}
     log(scope+': '+message)
   }
-  function updateCode(force){
-    let community=[]
-    try{community=store.ext.active()}catch(error){note('SDK',error)}
-    return applicationFactory(community,force)
+  function activePlugins(){
+    try{return store.active()}catch(error){note('SDK',error);return []}
   }
   async function syncDocuments(force,except){
     let code=null
     for(const [page,token] of documents){
       if(page===except)continue
       if(!token.matches(page)){documents.delete(page);continue}
-      if(code===null)code=updateCode(force)
+      if(code===null)code=application(activePlugins(),force)
       try{await execute(page,code)}catch(error){note('播放器插件',error)}
     }
   }
-  async function start(page){
+  async function startPlayer(page){
     const token={matches:playerPage}
     documents.set(page,token)
     const nativePlayer=typeof core?.playerAnalyze==='function'
-    await execute(page,'('+render+')('+JSON.stringify(target)+','+nativePlayer+');'+updateCode(null))
-    const enabled=Object.keys(installed).filter(id=>installed[id])
+    const active=activePlugins()
+    const enabled=active.map(pkg=>pkg.manifest.slug)
+    const initial=application(active,null)
+    await execute(page,'('+render+')('+JSON.stringify(target)+','+nativePlayer+');'+initial)
     log('播放器已就绪，已启用插件: '+(enabled.length?enabled.join(', '):'无'))
     async function receive(reply){
       if(documents.get(page)!==token||!token.matches(page))return
@@ -78,12 +80,11 @@ function attach(electron,argv,render,target,storageFactory,html,sidebar,platform
         if(message.type==='playerAnalyze'&&Number.isSafeInteger(message.request)){
           response={request:message.request,result:core.playerAnalyze(JSON.stringify(message.value))}
         }else if(message.type==='data'&&Number.isSafeInteger(message.request)){
-          response={request:message.request,result:store.ext.data(message)}
+          response={request:message.request,result:store.data(message)}
         }else if(message.type==='appInfo'&&Number.isSafeInteger(message.request)){
-          response={request:message.request,result:store.ext.info()}
+          response={request:message.request,result:store.info()}
         }else{
-          const result=store.ext.report(message)
-          if(result?.changed)installed=store.snapshot().installed
+          const result=store.report(message)
           if(result?.reload)await syncDocuments(message.slug)
           else if(message.type==='config')await syncDocuments(null,page)
         }
@@ -102,7 +103,10 @@ function attach(electron,argv,render,target,storageFactory,html,sidebar,platform
   async function connect(page){
     home=page
     const current=++session
-    const init='('+sidebar+')('+JSON.stringify(html)+','+argv.includes('--betterbili-open')+')'
+    try { await page.executeJavaScript('('+nativeRoute+')()') }
+    catch(error) { note('市场路由',error) }
+    if(current!==session||!mainPage(page))return
+    const init=marketCode(html,argv.includes('--betterbili-open'))
     await isolated(page,init)
     if(current!==session||!mainPage(page))return
     log('主页插件入口已注入')
@@ -120,10 +124,10 @@ function attach(electron,argv,render,target,storageFactory,html,sidebar,platform
           await electron.shell.openExternal(url)
           value=store.snapshot()
         }else{
-          value=event.payload?store.change(event.payload):store.snapshot()
+          if(event.payload)store.change(event.payload)
+          value=store.snapshot()
         }
         if(event.payload&&event.payload.action!=='openExternal'){
-          installed=value.installed
           if(!['import','template','pack','developer'].includes(event.payload.action))
             await syncDocuments(event.payload.action==='reload'?event.payload.slug:null)
         }
@@ -135,7 +139,7 @@ function attach(electron,argv,render,target,storageFactory,html,sidebar,platform
   }
   function maybeInject(page){
     if(mainPage(page)){connect(page).catch(error=>note('插件市场',error));return true}
-    if(playerPage(page)){start(page).catch(error=>note('播放器插件',error));return true}
+    if(playerPage(page)){startPlayer(page).catch(error=>note('播放器插件',error));return true}
     return false
   }
   function attachPage(page){
@@ -171,18 +175,4 @@ function attach(electron,argv,render,target,storageFactory,html,sidebar,platform
   }else attachExisting()
   return true
 }
-function start(options){
-  const opts=options||{},core=opts.core||null
-  if(!opts.electron||typeof opts.electron!=='object')throw Error('需要 Electron 主进程环境')
-  const readSdk=name=>{
-    if(opts.resources&&typeof opts.resources.text==='function')return opts.resources.text('sdk/'+name+'.cjs')
-    if(core&&typeof core.resource==='function')return core.resource('sdk/'+name+'.cjs')
-    return require('../sdk/'+name+'.cjs').toString()
-  }
-  const html=opts.resources&&typeof opts.resources.text==='function'
-    ?opts.resources.text('market.html')
-    :(core&&typeof core.resource==='function'?core.resource('market.html'):'')
-  return attach(opts.electron,Array.isArray(opts.argv)?opts.argv:[],runtimeCode(readSdk),'https://bilipc.bilibili.com/player.html',
-    storage,html,sidebarModule.toString(),platform,application,{core,root:opts.root,log:opts.log})
-}
-module.exports={start,attach,runtimeCode,application}
+module.exports={start,runtimeCode,application,marketCode}

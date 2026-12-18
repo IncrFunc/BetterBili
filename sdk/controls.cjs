@@ -1,6 +1,6 @@
 'use strict'
 // Declarative controls only. No plugin HTML, scripts or arbitrary selectors.
-module.exports=function controls(){
+module.exports=function controls(menuSelectors){
   const hosts=new Map()
   let prompt
   const valid=(ok)=>{if(!ok)throw Error('无效的控件参数')}
@@ -19,12 +19,11 @@ module.exports=function controls(){
     valid(Number.isInteger(columns)&&columns>=1&&columns<=6)
     if(hosts.has(target))throw Error('该菜单已被其他插件使用')
     let list=items(options)
-    const base='.bpx-player-ctrl-'+target
-    const selector=base+'-menu'
+    const {base,selector,visible,activeClass}=menuSelectors(target)
     const original=new Map()
     const style=document.createElement('style')
     style.textContent=`
-      ${base}.bpx-state-show ${selector}[data-betterbili]{
+      ${visible} ${selector}[data-betterbili]{
         display:grid!important;grid-template-columns:repeat(${columns},78px);
         width:max-content!important;height:auto!important;max-height:55vh;
         overflow-y:auto;overscroll-behavior:contain;padding:6px;gap:2px;
@@ -48,7 +47,7 @@ module.exports=function controls(){
         li.setAttribute('role','button')
         li.setAttribute('aria-label',item.label)
         li.setAttribute('aria-pressed',String(!!item.selected))
-        li.classList.toggle('bpx-state-active',!!item.selected)
+        li.classList.toggle(activeClass,!!item.selected)
         li.onclick=e=>{e.stopPropagation();choose(item.id)}
         li.onkeydown=e=>{
           if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();choose(item.id)}

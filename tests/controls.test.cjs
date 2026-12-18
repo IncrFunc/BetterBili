@@ -12,8 +12,9 @@ async function main() {
     }))
     await page.goto('https://player.test/')
     const controls = require('../sdk/controls.cjs')
+    assert.doesNotMatch(controls.toString(), /bpx-/)
     await page.evaluate(`(() => {
-      window.ui = (${controls})()
+      window.ui = (${controls})((${require('../adapters/player.cjs')})().menu)
       window.choices = []
       window.handle = ui.mount({
         target: 'playbackrate',

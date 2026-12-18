@@ -4,7 +4,7 @@ const fs=require('node:fs')
 const path=require('node:path')
 const {chromium}=require('playwright')
 
-async function exercise(runtime,client,worker,base64){
+async function exercise(runtime,base64){
   const check=(ok,label)=>{if(!ok)throw Error(label)}
   const reject=async(fn,pattern)=>{
     try{await fn()}catch(e){if(pattern.test(e.message))return;throw e}
@@ -18,7 +18,7 @@ async function exercise(runtime,client,worker,base64){
     }
     throw Error('Timeout '+label)
   }
-  runtime(location.origin+location.pathname,client,worker)
+  runtime(location.origin+location.pathname)
   const api=window.__betterBiliRuntime
   const fixture=(slug,permissions)=>({
     manifest:{slug,permissions},config:{},key:slug,
@@ -113,7 +113,7 @@ async function main(){
     const page=await browser.newPage()
     await page.route('**/*',route=>route.fulfill({contentType:'text/html',body:'<!doctype html><body></body>'}))
     await page.goto('https://player.test/')
-    console.log(await page.evaluate(`(${exercise})(${require('../sdk/runtime.cjs')},${require('../sdk/client.cjs')},${require('../sdk/worker.cjs')},${JSON.stringify(media)})`))
+    console.log(await page.evaluate(`(${exercise})(${require('../framework/loader.cjs').runtimeCode()},${JSON.stringify(media)})`))
   }finally{await browser.close()}
 }
 main().catch(error=>{console.error(error);process.exitCode=1})

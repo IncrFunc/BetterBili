@@ -1,18 +1,105 @@
 {
   "manifest_version": 2,
   "resources": [
-    {"name":"version.json","path":"version.json","kind":"framework"},
-    {"name":"client.version","path":"client.version","kind":"framework"},
-    {"name":"market.html","path":"market.html","kind":"market"},
-    {"name":"framework/bootstrap.cjs","path":"framework/bootstrap.cjs","kind":"framework"},
-    {"name":"framework/loader.cjs","path":"framework/loader.cjs","kind":"framework"},
-    {"name":"framework/catalog.cjs","path":"framework/catalog.cjs","kind":"framework"},
-    {"name":"framework/platform.cjs","path":"framework/platform.cjs","kind":"framework"},
-    {"name":"framework/sidebar.cjs","path":"framework/sidebar.cjs","kind":"framework"},
-    {"name":"sdk/client.cjs","path":"sdk/client.cjs","kind":"sdk"},
-    {"name":"sdk/runtime.cjs","path":"sdk/runtime.cjs","kind":"sdk"},
-    {"name":"sdk/worker.cjs","path":"sdk/worker.cjs","kind":"sdk"},
-    {"name":"sdk/controls.cjs","path":"sdk/controls.cjs","kind":"sdk"},
-    {"name":"sdk/index.d.ts","path":"sdk/index.d.ts","kind":"sdk"}
+    {
+      "name": "adapters/player.cjs",
+      "path": "adapters/player.cjs",
+      "kind": "framework"
+    },
+    {
+      "name": "adapters/router.cjs",
+      "path": "adapters/router.cjs",
+      "kind": "framework"
+    },
+    {
+      "name": "adapters/sidebar.cjs",
+      "path": "adapters/sidebar.cjs",
+      "kind": "framework"
+    },
+    {
+      "name": "adapters/theme.cjs",
+      "path": "adapters/theme.cjs",
+      "kind": "framework"
+    },
+    {
+      "name": "client.version",
+      "path": "client.version",
+      "kind": "framework"
+    },
+    {
+      "name": "framework/bootstrap.cjs",
+      "path": "framework/bootstrap.cjs",
+      "kind": "framework"
+    },
+    {
+      "name": "framework/loader.cjs",
+      "path": "framework/loader.cjs",
+      "kind": "framework"
+    },
+    {
+      "name": "market.html",
+      "path": "market/index.html",
+      "kind": "market"
+    },
+    {
+      "name": "platform/config.cjs",
+      "path": "platform/config.cjs",
+      "kind": "framework"
+    },
+    {
+      "name": "platform/manager.cjs",
+      "path": "platform/manager.cjs",
+      "kind": "framework"
+    },
+    {
+      "name": "platform/package.cjs",
+      "path": "platform/package.cjs",
+      "kind": "framework"
+    },
+    {
+      "name": "platform/recovery.cjs",
+      "path": "platform/recovery.cjs",
+      "kind": "framework"
+    },
+    {
+      "name": "platform/rules.cjs",
+      "path": "platform/rules.cjs",
+      "kind": "framework"
+    },
+    {
+      "name": "platform/storage.cjs",
+      "path": "platform/storage.cjs",
+      "kind": "framework"
+    },
+    {
+      "name": "sdk/client.cjs",
+      "path": "sdk/client.cjs",
+      "kind": "sdk"
+    },
+    {
+      "name": "sdk/controls.cjs",
+      "path": "sdk/controls.cjs",
+      "kind": "sdk"
+    },
+    {
+      "name": "sdk/index.d.ts",
+      "path": "sdk/index.d.ts",
+      "kind": "sdk"
+    },
+    {
+      "name": "sdk/runtime.cjs",
+      "path": "sdk/runtime.cjs",
+      "kind": "sdk"
+    },
+    {
+      "name": "sdk/worker.cjs",
+      "path": "sdk/worker.cjs",
+      "kind": "sdk"
+    },
+    {
+      "name": "version.json",
+      "path": "version.json",
+      "kind": "framework"
+    }
   ]
 }

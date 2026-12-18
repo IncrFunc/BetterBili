@@ -11,9 +11,11 @@ const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'betterbili-player-loader-'))
 function page(url) {
   const listeners = new Map()
   const scripts = []
+  const mainScripts = []
   const responses = []
   return {
     scripts,
+    mainScripts,
     responses,
     getURL: () => url,
     isDestroyed: () => false,
@@ -21,6 +23,10 @@ function page(url) {
       listeners.set(name, callback)
     },
     on() {},
+    executeJavaScript(code) {
+      mainScripts.push(code)
+      return Promise.resolve()
+    },
     executeJavaScriptInIsolatedWorld(world, items) {
       assert([1227, 1228].includes(world), 'unexpected isolated world')
       scripts.push(...items.map(item => item.code))
@@ -45,10 +51,9 @@ async function main() {
     const addon = { exports: {} }
     process.dlopen(addon, path.join(root, 'release', 'BetterBili.Core.dll'))
     const core = addon.exports
-    globalThis.__betterBiliCore = core
 
-    const platformFactory = require('../framework/platform.cjs')
-    const platform = platformFactory(temp)
+    const platformFactory = require('../platform/manager.cjs')
+    const platform = platformFactory(temp, core)
     const pkg = platform.folder(path.join(root, 'examples', 'quick-replay'))
     fs.mkdirSync(path.join(temp, 'packages'), { recursive: true })
     fs.writeFileSync(
@@ -83,31 +88,27 @@ async function main() {
       }
     }
     const loader = require('../framework/loader.cjs')
-    const { storage } = require('../framework/catalog.cjs')
-    const sidebar = require('../framework/sidebar.cjs')
-    const embeddedRuntime = loader.runtimeCode(name => core.resource('sdk/' + name + '.cjs'))
-    assert.doesNotThrow(() => new vm.Script('(' + embeddedRuntime + ')'))
-
-    assert.equal(loader.attach(
-      electron,
-      [],
-      embeddedRuntime,
-      'https://bilipc.bilibili.com/player.html',
-      storage,
-      core.marketHtml(),
-      sidebar.toString(),
-      platformFactory,
-      loader.application,
-      { core, root: temp, log() {} }
-    ), true)
+    const entry = {exports:{}}
+    vm.runInThisContext('(function(module){'+core.resource('framework/bootstrap.cjs')+'\n})')(entry)
+    const result = entry.exports(core, {
+      electron, vm, root: temp, argv: [],
+      require(id) {
+        assert(require('node:module').isBuiltin(id), 'Unexpected external module: '+id)
+        return require(id)
+      }
+    })
+    assert.equal(result.ok, true)
+    assert.equal(result.resources, core.resourceNames().length)
 
     await waitFor(
       () => mainPage.scripts.length &&
         playerPage.scripts.some(code => code.includes('quick-replay')),
       '页面注入未完成'
     )
-    const mainCode = mainPage.scripts.filter(code => !code.startsWith('window.betterBiliNext(')).join('\n')
+    const mainCode = [...mainPage.mainScripts, ...mainPage.scripts.filter(code => !code.startsWith('window.betterBiliNext('))].join('\\n')
     const playerCode = playerPage.scripts.join('\n')
+    for (const code of [...mainPage.scripts,...mainPage.mainScripts,...playerPage.scripts]) new vm.Script(code)
+    assert.match(mainCode, /betterbili-native-page/)
     assert.match(mainCode, /betterbili-market-nav/)
     assert.doesNotMatch(mainCode, /__betterBiliRuntime\.apply/)
     assert.doesNotMatch(mainCode, /quick-replay/)
@@ -115,6 +116,13 @@ async function main() {
     assert.match(playerCode, /quick-replay/)
     assert.doesNotMatch(playerCode, /betterbili-market-nav/)
     assert.deepEqual(opened, ['https://github.com/IncrFunc/BetterBili'])
+
+    const delayed = page('https://bilipc.bilibili.com/index.html')
+    delayed.executeJavaScript = async () => { throw Error('route unavailable') }
+    electron.webContents.getAllWebContents = () => [delayed]
+    loader.start({electron, core, root: temp})
+    await waitFor(() => delayed.scripts.some(code => code.includes('betterbili-market-nav')),
+      'Route failure blocked sidebar')
 
     console.log('PASS loader: market is main-window only and player plugins run only in the player')
   } finally {

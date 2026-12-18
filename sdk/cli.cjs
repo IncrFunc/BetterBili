@@ -1,7 +1,7 @@
 'use strict'
 const fs=require('fs'),path=require('path')
 const root=path.resolve(__dirname,'..')
-const api=require('../framework/platform.cjs')(root)
+const api=require('../platform/manager.cjs')(root)
 function check(pkg){
   if(!/\bplugin\s*\.\s*onLoad\s*\(/.test(pkg.source))throw Error('入口需要调用 plugin.onLoad')
   return pkg
@@ -12,7 +12,7 @@ function init(id){
   fs.mkdirSync(dest)
   const manifest={manifest_version:1,slug:id,name:id,version:'1.0.0',author:'本地开发者',
     category:'社区插件',description:'本地开发的 BetterBili 播放器插件。',help:'请在 index.js 中实现播放器功能。',
-    entry:'index.js',permissions:['player.control','ui'],api_level:1,sdk_versions:'>=1.0.1'}
+    entry:'index.js',permissions:['player.control','ui'],api_level:1,sdk_versions:'>=1.0.2'}
   const source='plugin.onLoad(async () => {\n  await bili.ui.toast("播放器插件已加载")\n})\n'
   fs.writeFileSync(path.join(dest,'manifest.json'),JSON.stringify(manifest,null,2)+'\n')
   fs.writeFileSync(path.join(dest,'index.js'),source)

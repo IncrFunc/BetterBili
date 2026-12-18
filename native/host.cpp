@@ -130,7 +130,7 @@ bool test_rejections(const std::string& raw, const char* approved) {
     std::string tampered = raw;
     const size_t version_pos = tampered.find("1.0.0");
     if (!expect(version_pos != std::string::npos, "fixture version marker")) return false;
-    tampered.replace(version_pos, 5, "1.0.1");
+    tampered.replace(version_pos, 5, "1.0.2");
     if (!expect_instance(bb_load(instance, tampered.c_str(), approved, "{}"), BB_INVALID,
                          instance, "tampered package")) return false;
 

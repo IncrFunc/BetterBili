@@ -9,16 +9,8 @@ module.exports = function bootstrap(core, host) {
     if (!check || !check.ok) throw Error('内嵌资源完整性校验失败: ' + String(check && check.errors || ''))
   }
 
-  const alias = Object.create(null)
-  alias['./catalog.cjs'] = 'framework/catalog.cjs'
-  alias['./platform.cjs'] = 'framework/platform.cjs'
-  alias['./sidebar.cjs'] = 'framework/sidebar.cjs'
-  alias['./sdk/client.cjs'] = 'sdk/client.cjs'
-  alias['./sdk/runtime.cjs'] = 'sdk/runtime.cjs'
-  alias['./sdk/worker.cjs'] = 'sdk/worker.cjs'
-  alias['./sdk/controls.cjs'] = 'sdk/controls.cjs'
-  alias['./market.html'] = 'market.html'
-
+  const paths = host.require('path').posix
+  const resources = new Set(core.resourceNames())
   const cache = Object.create(null)
   function text(name) {
     const value = core.resource(name)
@@ -30,15 +22,16 @@ module.exports = function bootstrap(core, host) {
     const module = { exports: {} }
     cache[name] = module
     const localRequire = id => {
-      const mapped = alias[id]
-      if (mapped) return mapped.endsWith('.html') ? text(mapped) : load(mapped)
-      return host.require(id)
+      if (!id.startsWith('.')) return host.require(id)
+      const mapped = paths.join(paths.dirname(name), id)
+      if (!resources.has(mapped) || !mapped.endsWith('.cjs')) throw Error('缺少内嵌模块: ' + mapped)
+      return load(mapped)
     }
     const factory = host.vm.runInThisContext(
       '(function(require,module,exports,__filename,__dirname){' + text(name) + '\n})',
       { filename: 'BetterBili.Core:' + name }
     )
-    factory(localRequire, module, module.exports, name, name)
+    factory(localRequire, module, module.exports, name, paths.dirname(name))
     return module.exports
   }
 

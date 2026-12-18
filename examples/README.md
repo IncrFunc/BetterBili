@@ -1,6 +1,6 @@
 # 示例插件
 
-两个示例都面向 BetterBili 1.0.1，只使用播放器 SDK，不依赖 Core 内预装内容。
+两个示例都面向 BetterBili 1.0.2，只使用播放器 SDK，不依赖 Core 内预装内容。
 
 ## quick-replay
 
