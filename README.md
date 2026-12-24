@@ -2,58 +2,31 @@
 
 BetterBili 为 Windows 版哔哩哔哩客户端提供首页和播放器插件支持。
 
-[下载 BetterBili](https://github.com/IncrFunc/BetterBili/releases) · [示例插件](packages/) · [开发文档](sdk/README.md) · [2.0.0 更新说明](docs/RELEASE-2.0.0.md)
+[下载 BetterBili](https://github.com/IncrFunc/BetterBili/releases) · [插件仓库](https://github.com/IncrFunc/BetterBili-Plugins) · [开发文档](sdk/README.md) · [2.0.0 更新说明](docs/RELEASE-2.0.0.md)
 
-## 更新日志
+## v2.0.0 更新日志
 
-### v2.0.0
-
-- 打开插件页会检查 Core 正式版更新。可以查看更新日志，点击「下载更新」，下载并校验后点击「重启并更新」。客户端退出后由内嵌的独立更新程序替换 DLL，启动新版本并确认加载成功。确认失败时自动恢复旧版并重新启动客户端。
-- 插件可以自带 HTML、CSS 和 JavaScript，在首页内容区或播放器面板中显示自己的界面。
-- [推荐回溯 2.0.0](packages/recommend-rewind-2.0.0.bplugin) 已使用独立界面。切换历史批次、卡片布局和动画都由插件控制。
-- 从旧版升级时，先更新 Core，再导入新版插件并确认新增的界面权限。直接更新会保留已有设置和本地回溯记录。
-
-### v1.1.0
-
-- 新增「推荐回溯」。导入下方插件包并安装后，点击首页刷新键上方的 **回溯** 时钟图标，可以找回刷新前的三批推荐。滚动加载的内容保留在同一批。
-- 默认仅保存在内存中。可在插件设置中开启跨重启保存。同一客户端的不同账号共用记录。
-- SDK 新增首页推荐读取、列表变化通知、按钮、视频列表和打开视频接口。
-
-### v1.0.3
-
-- 新增[在线插件市场](https://github.com/IncrFunc/BetterBili-Plugins)，支持一键安装「倍速增强」和「重听一句」。
-- 打开市场时自动检查更新，可单独更新或批量更新。涉及新增权限时需单独确认。
-- 断网后可浏览上次保存的列表，已安装的插件仍可使用。
+- 插件可以用 HTML、CSS 和 JavaScript 自定义首页内容区和播放器面板，界面随客户端切换日夜模式。
+- 首页开放推荐列表读取、刷新监听、按钮和视频跳转接口。
+- 在线市场支持一键安装、单独更新和批量更新。离线时仍可查看上次缓存的列表。
+- 在「管理」中查看 Core 版本和检查更新。下载并校验新版后，可重启客户端完成更新。新版启动失败时自动回滚。
+- SDK 升级至 2.0.0，Core ABI 2、插件 API Level 1 和清单格式 1 保持兼容。
 
 [查看历史版本](https://github.com/IncrFunc/BetterBili/releases)
 
 ## 安装 BetterBili
 
-1. 从 [Releases](https://github.com/IncrFunc/BetterBili/releases) 下载 `BetterBili.Core.dll`。
+1. 从 [Releases](https://github.com/IncrFunc/BetterBili/releases/latest) 下载 `BetterBili.Core.dll`。
 2. 从系统托盘完全退出哔哩哔哩客户端，用 BetterBili Installer 安装或更新 Core。
-3. 重新启动客户端，点击左侧的 **插件**，或按 `Ctrl + Shift + M` 打开插件市场。
+3. 重启客户端，点击左侧「插件」或按 `Ctrl + Shift + M` 打开插件市场。
 
-打开 **发现插件**，找到需要的插件并点击 **安装**。BetterBili 不预装任何插件。
-
-## 示例插件
-
-| 插件 | 安装后怎么用 | 源码 |
-| --- | --- | --- |
-| [推荐回溯](packages/recommend-rewind-2.0.0.bplugin) | 点击首页刷新键上方的时钟图标，切换历史批次，点击卡片播放视频。 | [recommend-rewind](examples/recommend-rewind/) |
-| [倍速增强](packages/speed-plus-1.0.1.bplugin) | 打开播放器的倍速菜单，选择 0.5、1、1.5、2 或 4 倍，也可以输入 0.01 到 16 之间的自定义倍速。切换视频时保留所选倍速。 | [speed-plus](examples/speed-plus/) |
-| [重听一句](packages/quick-replay-1.0.0.bplugin) | 按 `Alt + R` 或点击播放器左上角的回退按钮。默认回退 5 秒，可在插件设置中改为 1 到 60 秒。 | [quick-replay](examples/quick-replay/) |
-
-也可以点击表中的插件名，在 GitHub 文件页下载原始 `.bplugin` 文件，然后按以下步骤操作。
-
-1. 在插件市场右上角点击 **管理**，选择文件并点击 **导入**。
-2. 回到 **发现插件**，找到刚导入的插件，点击 **安装**。安装后会自动启用。
-3. 回到首页或打开点播视频，按表中说明使用对应插件。
+Core 不预装插件。插件介绍、版本和安装说明见 [BetterBili-Plugins](https://github.com/IncrFunc/BetterBili-Plugins)。
 
 ## 管理插件
 
 在 **我的插件** 中点击插件卡片上的 **管理**，可以修改设置、停用或卸载插件。想临时关闭某个功能，选择 **停用** 即可。卸载会同时删除插件设置和私有数据。
 
-点击 **检查更新** 可立即刷新市场。点击卡片上的 **更新** 安装新版，或使用 **全部更新** 批量更新无需额外权限的在线插件。手动导入的本地插件仍可通过导入新版文件更新。
+点击 **管理 → 检查更新** 可立即刷新市场。点击卡片上的 **更新** 安装新版，或使用 **全部更新** 批量更新无需额外权限的在线插件。手动导入的本地插件仍可通过导入新版文件更新。
 
 如果播放异常，可以在市场右上角打开 **管理 → 插件恢复 → 开启安全模式**，暂停所有插件。停用可疑插件后，关闭安全模式，再逐个启用排查。
 
