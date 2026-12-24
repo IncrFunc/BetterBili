@@ -1,6 +1,6 @@
 'use strict'
 // Trusted host code. Runs in the player document's isolated world.
-module.exports=function runtime(target,client,workerHost,controls,playerAdapter,nativePlayer=false){
+module.exports=function runtime(target,client,workerHost,controls,playerAdapter,nativePlayer=false,homeAdapter=null,createView=null,detectTheme=null){
   if(location.origin+location.pathname!==target||window.__betterBiliRuntime)return
   const running=new Map(),keys=new Map(),reports=[]
   const {activeVideo,showSpeed,hideDanmaku,menu}=playerAdapter()
@@ -124,6 +124,8 @@ module.exports=function runtime(target,client,workerHost,controls,playerAdapter,
     const id=plugin.manifest.slug
     if(running.has(id))return
     const grants=new Set(plugin.manifest.permissions),clean=new Map(),menus=new Map(),actions=new Set()
+    const home=homeAdapter?.((operation,bvid)=>request(id,{type:'home',slug:id,hash:plugin.sha256,operation,bvid}))
+    let displayKey,view
     let sdk,disabled=false,loop,mirror,danmaku
     const log=message=>report(plugin,'log',message)
     function remove(key){
@@ -137,6 +139,7 @@ module.exports=function runtime(target,client,workerHost,controls,playerAdapter,
       disabled=true
       for(const item of pending.values())if(item.owner===id)item.finish(null)
       for(const key of [...clean.keys()])remove(key)
+      home?.dispose()
       ui?.cancel(id)
       if(clock?.owner===id)releaseClock()
       try{loop?.()}catch(error){log('清理失败 · '+String(error?.message||error))}
@@ -164,7 +167,22 @@ module.exports=function runtime(target,client,workerHost,controls,playerAdapter,
     }
     function subscribe(op,name,key){
       ensure(Number.isSafeInteger(key)&&!clean.has(key)&&clean.size<24,'订阅无效或过多')
-      if(op==='menu'){
+      if(op==='viewOpen'){
+        ensure(createView&&plugin.view,'插件界面资源不可用')
+        ensure(!view,'插件界面已打开')
+        if(home)ensure(grants.has('home.ui'),'缺少权限 home.ui')
+        const close=()=>{remove(key);fire(key,{closed:true})}
+        view=createView(plugin.view,name,home,close,value=>fire(key,{message:value}),detectTheme)
+        clean.set(key,()=>{const current=view;view=null;current?.dispose()})
+      }else if(op==='homeRefresh')clean.set(key,home.onRefresh(items=>fire(key,items)))
+      else if(op==='homeButton')clean.set(key,home.addButton(name,()=>fire(key)))
+      else if(op==='homeShow'){
+        ensure(!view,'请先关闭插件界面')
+        const release=home.show(name,event=>fire(key,event))
+        if(displayKey!==undefined)remove(displayKey)
+        displayKey=key
+        clean.set(key,release)
+      }else if(op==='menu'){
         ensure(ui,'播放窗口不支持控制菜单')
         const handle=ui.mount(name,value=>fire(key,value))
         menus.set(name.target,handle)
@@ -217,6 +235,8 @@ module.exports=function runtime(target,client,workerHost,controls,playerAdapter,
       ...['holdClock','stepClock','releaseClock','play','pause','seek','seekBy','setSpeed',
         'setVolume','setMuted','toggleMute','toggleMirror','togglePiP','setLoop','clearLoop'].map(op=>[op,'player.control']),
       ['info','video.read'],['config','storage'],['toast','ui'],['button','ui'],['menu','ui'],['updateMenu','ui'],['numberInput','ui'],
+      ['viewOpen','ui.view'],['viewUpdate','ui.view'],['homeRead','home.read'],['homeRefresh','home.read'],['homeButton','home.ui'],
+      ['homeShow','home.ui'],['homeRestore','home.ui'],['videoOpen','video.open'],
       ['hotkey','hotkey'],['danmaku','danmaku.control'],
       ...['dataGet','dataSet','dataRemove','dataKeys','dataClear','dataSize'].map(op=>[op,'data'])
     ])
@@ -227,15 +247,25 @@ module.exports=function runtime(target,client,workerHost,controls,playerAdapter,
       if(op==='log')return log(String(first).slice(0,240))
       if(op==='appInfo')return request(id,{type:'appInfo'})
       ensure(required.has(op)&&grants.has(required.get(op)),'缺少权限 '+(required.get(op)||op))
+      if(op.startsWith('home')||op==='videoOpen')ensure(home,'请在首页使用')
+      if(home&&required.get(op)==='ui')ensure(op==='toast','首页请使用 home 接口')
       switch(op){
+        case 'viewOpen':return subscribe(op,first,second)
+        case 'viewUpdate':ensure(view,'插件界面未打开');return view.update(first)
+        case 'homeRead':return home.read()
+        case 'homeRefresh':case 'homeButton':case 'homeShow':return subscribe(op,first,second)
+        case 'homeRestore':return home.restore()
+        case 'videoOpen':
+          ensure(typeof first==='string'&&/^BV[a-zA-Z0-9]{10}$/.test(first),'视频编号无效')
+          return request(id,{type:'home',slug:id,hash:plugin.sha256,operation:'open',bvid:first})
         case 'config':
           ensure(first&&typeof first==='object'&&!Array.isArray(first)&&new TextEncoder().encode(JSON.stringify(first)).length<=8192,'配置超出限制')
           return report(plugin,'config',first)
-        case 'dataKeys':return request(id,{type:'data',op,args:[]})
-        case 'dataSize':return request(id,{type:'data',op,args:[]})
-        case 'dataClear':return request(id,{type:'data',op,args:[]})
-        case 'dataGet':case 'dataRemove':return request(id,{type:'data',op,args:[first]})
-        case 'dataSet':return request(id,{type:'data',op,args:[first,second]})
+        case 'dataKeys':return request(id,{type:'data',slug:id,hash:plugin.sha256,op,args:[]})
+        case 'dataSize':return request(id,{type:'data',slug:id,hash:plugin.sha256,op,args:[]})
+        case 'dataClear':return request(id,{type:'data',slug:id,hash:plugin.sha256,op,args:[]})
+        case 'dataGet':case 'dataRemove':return request(id,{type:'data',slug:id,hash:plugin.sha256,op,args:[first]})
+        case 'dataSet':return request(id,{type:'data',slug:id,hash:plugin.sha256,op,args:[first,second]})
         case 'hotkey':case 'event':case 'button':case 'menu':return subscribe(op,first,second)
         case 'updateMenu':
           ensure(menus.has(first),'菜单未注册')

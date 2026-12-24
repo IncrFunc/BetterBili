@@ -2,6 +2,16 @@
   "manifest_version": 2,
   "resources": [
     {
+      "name": "adapters/home-source.cjs",
+      "path": "adapters/home-source.cjs",
+      "kind": "framework"
+    },
+    {
+      "name": "adapters/home.cjs",
+      "path": "adapters/home.cjs",
+      "kind": "framework"
+    },
+    {
       "name": "adapters/player.cjs",
       "path": "adapters/player.cjs",
       "kind": "framework"
@@ -52,6 +62,11 @@
       "kind": "framework"
     },
     {
+      "name": "platform/online.cjs",
+      "path": "platform/online.cjs",
+      "kind": "framework"
+    },
+    {
       "name": "platform/package.cjs",
       "path": "platform/package.cjs",
       "kind": "framework"
@@ -59,6 +74,11 @@
     {
       "name": "platform/recovery.cjs",
       "path": "platform/recovery.cjs",
+      "kind": "framework"
+    },
+    {
+      "name": "platform/releases.cjs",
+      "path": "platform/releases.cjs",
       "kind": "framework"
     },
     {
@@ -70,6 +90,11 @@
       "name": "platform/storage.cjs",
       "path": "platform/storage.cjs",
       "kind": "framework"
+    },
+    {
+      "name": "updater/BetterBili.Updater.exe",
+      "path": "native/bin/BetterBili.Updater.exe",
+      "kind": "updater"
     },
     {
       "name": "sdk/client.cjs",
@@ -90,6 +115,9 @@
       "name": "sdk/runtime.cjs",
       "path": "sdk/runtime.cjs",
       "kind": "sdk"
+    },
+    {
+      "name": "sdk/view.cjs", "path": "sdk/view.cjs", "kind": "sdk"
     },
     {
       "name": "sdk/worker.cjs",

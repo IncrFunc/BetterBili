@@ -6,6 +6,52 @@ type VideoEvent = 'play' | 'pause' | 'ended' | 'ratechange' | 'videoChanged'
   | 'volumechange' | 'durationchange' | 'progress' | 'canplay' | 'resize'
   | 'enterpictureinpicture' | 'leavepictureinpicture'
 
+interface HomeVideo {
+  bvid: string
+  title: string
+  author: string
+  cover: string
+  views: number
+  danmaku?: number
+  pubdate?: number
+  duration: number
+}
+type HomeAction = {action: string} | {bvid: string} | {closed: true}
+interface HomeButtonAnimation {
+  keyframes: Array<{
+    rotate?: `${number}deg`
+    scale?: number
+    opacity?: number
+    offset?: number
+  }>
+  duration: number
+  easing?: string
+}
+interface HomeButton {
+  tooltip?: string
+  animation?: HomeButtonAnimation
+  label: string
+  position?: 'above-refresh' | 'below-refresh' | 'header'
+  /** SVG path data in a 24 × 24 viewBox. */
+  icon?: string
+  iconOnly?: boolean
+}
+interface HomeListStyle {
+  layout?: 'native' | 'grid' | 'list'
+  fields?: Array<'views' | 'duration' | 'danmaku' | 'author' | 'pubdate'>
+  gap?: number
+  minWidth?: number
+  radius?: number
+  lines?: number
+  hover?: boolean
+}
+interface HomeView {
+  style?: HomeListStyle
+  closeOnRefresh?: boolean
+  title: string
+  closeLabel?: string
+  actions?: Array<{id: string; label: string; disabled?: boolean}>
+}
 interface BetterBiliResolution { width: number; height: number }
 interface BetterBiliPlaybackStats {
   progress: number
@@ -92,9 +138,18 @@ declare const bili: {
     setLoop(start: number, end: number): Promise<void>
     clearLoop(): Promise<void>
   }
-  video: { getInfo(): Promise<{title: string; duration: number}> }
+  home: {
+    getRecommendations(): Promise<HomeVideo[]>
+    onRefresh(fn: (items: HomeVideo[]) => void | Promise<void>): Subscription
+    addButton(options: string | HomeButton, fn: Callback): Subscription
+    showRecommendations(items: HomeVideo[], options: HomeView, fn: (event: HomeAction) => void | Promise<void>): Subscription
+    restore(): Promise<void>
+  }
+  video: { open(bvid: string): Promise<boolean>; getInfo(): Promise<{title: string; duration: number}> }
   danmaku: { setVisible(visible: boolean): Promise<void> }
   ui: {
+    openView(options: {title: string; data?: Json}, fn: (event: {message: Json} | {closed: true}) => void | Promise<void>): Subscription
+    updateView(data: Json): Promise<void>
     menu(definition: {target: string; columns?: number; options: BetterBiliOption[]}, fn: (id: string) => void | Promise<void>): Subscription
     updateMenu(target: string, options: BetterBiliOption[]): Promise<void>
     numberInput(options: BetterBiliNumberInput): Promise<number | null>

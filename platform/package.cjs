@@ -7,8 +7,8 @@ module.exports = function packages(core, read, normalizeSettings) {
     'entry','permissions','api_level','client_versions','sdk_versions','settings','preview','icon'])
   const packageKeys=new Set(['manifest','source','assets','sha256'])
   const maxAssets=64,maxAssetBytes=5242880,maxSingleAssetBytes=2097152
-  const clientVersion=typeof core?.clientVersion==='function'?core.clientVersion():'1.0.2'
-  const sdkVersion=typeof core?.sdkVersion==='function'?core.sdkVersion():'1.0.2'
+  const clientVersion=typeof core?.clientVersion==='function'?core.clientVersion():'2.0.0'
+  const sdkVersion=typeof core?.sdkVersion==='function'?core.sdkVersion():'2.0.0'
   const digest=bytes=>crypto.createHash('sha256').update(bytes).digest('hex')
   function validAssetPath(value){
     return typeof value==='string'&&value.length>=8&&value.length<=120&&value.startsWith('assets/')&&
@@ -94,15 +94,15 @@ module.exports = function packages(core, read, normalizeSettings) {
     }
     return value
   }
-  function normalizeManifest(manifest,source,assets){
+  function normalizeManifest(manifest,assets){
     check(manifest?.manifest_version===1&&manifest.entry==='index.js','需要 manifest_version 1 和 index.js')
     check(typeof manifest==='object'&&!Array.isArray(manifest)&&Object.keys(manifest).every(key=>manifestKeys.has(key)),
       'manifest 包含协议 1 未冻结的字段')
     check(manifest.category===undefined||manifest.category==='社区插件','category 在协议 1 中固定为社区插件')
     check(typeof manifest.version==='string'&&/^(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})$/.test(manifest.version),'版本号应为 x.y.z')
     check(Array.isArray(manifest.permissions)&&manifest.permissions.length<=permissions.length&&manifest.permissions.every(item=>permissions.includes(item)),'包含未知权限')
-    check(typeof source==='string'&&source.trim()&&Buffer.byteLength(source)<=131072,'入口为空或大于 128 KiB')
-    new (require('vm').Script)('"use strict";\n'+source,{filename:'index.js'})
+    if(manifest.permissions.some(p=>p.startsWith('home.')||p==='video.open'))
+      check(manifest.permissions.every(p=>['home.read','home.ui','video.open','ui.view','data','storage','ui'].includes(p)),'首页和播放器权限不能混用')
     const info={manifest_version:1,slug:slug(manifest.slug),name:text(manifest.name,48),version:manifest.version,
       author:text(manifest.author,60),description:text(manifest.description,180),help:text(manifest.help||manifest.description,480),
       category:'社区插件',entry:'index.js',permissions:[...new Set(manifest.permissions)].sort()}
@@ -133,8 +133,23 @@ module.exports = function packages(core, read, normalizeSettings) {
     if(Object.keys(assets).length)canonical+=',"assets":'+JSON.stringify(stable(assets))
     return canonical+'}'
   }
+  function viewFiles(assets){
+    const files={}
+    for(const type of ['html','css','js']){
+      const name='assets/view.'+type,asset=assets?.[name]
+      check(asset,'缺少界面资源 '+name)
+      const bytes=Buffer.from(asset.data,asset.encoding)
+      check(bytes.length<=131072,'界面文件不能超过 128 KiB')
+      files[type]=new TextDecoder('utf-8',{fatal:true}).decode(bytes)
+    }
+    new (require('vm').Script)(files.js,{filename:'assets/view.js'})
+    return files
+  }
   function pack(manifest,source,assets){
-    const normalized=normalizeAssets(assets),info=normalizeManifest(manifest,source,normalized)
+    check(typeof source==='string'&&source.trim()&&Buffer.byteLength(source)<=131072,'入口为空或大于 128 KiB')
+    new (require('vm').Script)('"use strict";\n'+source,{filename:'index.js'})
+    const normalized=normalizeAssets(assets),info=normalizeManifest(manifest,normalized)
+    if(info.permissions.includes('ui.view'))viewFiles(normalized)
     const pkg={manifest:info,source,sha256:digest(canonicalJson(info,source,normalized))}
     if(Object.keys(normalized).length)pkg.assets=normalized
     return pkg
@@ -190,5 +205,5 @@ module.exports = function packages(core, read, normalizeSettings) {
     if(manifest.sdk_versions&&!satisfies(sdkVersion,manifest.sdk_versions))reasons.push('SDK 版本 '+sdkVersion+' 不满足 '+manifest.sdk_versions)
     return {ok:!reasons.length,reasons}
   }
-  return { pack, folder, unpack, imageDataUrl, newer, compatibility, clientVersion, sdkVersion }
+  return { normalizeManifest, normalizeAssets, viewFiles, pack, folder, unpack, imageDataUrl, newer, compatibility, clientVersion, sdkVersion }
 }

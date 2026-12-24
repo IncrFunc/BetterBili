@@ -79,23 +79,54 @@ async function choose(id) {
   }
   if (epoch !== videoEpoch || rate === null) return
   if (!Number.isFinite(rate) || rate < min || rate > max || +rate.toFixed(2) !== rate) return
+  await enqueue(async () => {
+    if (epoch !== videoEpoch) return
+    await applyRate(rate)
+    preferred = rate
+    await plugin.setConfig('rate', rate)
+    if (id === 'custom') await plugin.setConfig('custom', rate)
+  })
+}
+
+// A client reset or temporary acceleration can change selected, never preferred.
+let preferred = 1
+let pending = Promise.resolve()
+let firstPlay = true
+let retry
+function enqueue(task) {
+  pending = pending.then(task).catch(error => ui.toast('倍速设置失败：' + error.message))
+  return pending
+}
+
+async function applyRate(rate) {
   try {
-    try {
-      await player.setSpeed(rate)
-      stopSlowClock()
-    } catch (error) {
-      if (rate >= 0.07 || !String(error).includes('NotSupportedError')) throw error
-      stopSlowClock()
-      await useSlowClock(rate)
-    }
-    if (id === 'custom') {
-      savedCustom = rate
-      await plugin.setConfig('custom', rate)
-    }
-    await refresh(rate)
+    await player.setSpeed(rate)
+    stopSlowClock()
   } catch (error) {
-    await ui.toast('倍速设置失败：' + error.message)
+    if (rate >= 0.07 || !String(error).includes('NotSupportedError')) throw error
+    stopSlowClock()
+    await useSlowClock(rate)
   }
+  await refresh(rate)
+}
+
+function restore() {
+  const epoch = videoEpoch
+  return enqueue(async () => {
+    let actual
+    try { actual = await player.getSpeed() }
+    catch { return } // The player may not have mounted yet.
+    if (epoch !== videoEpoch) return
+    if (actual !== preferred) await applyRate(preferred)
+    else await refresh(actual)
+  })
+}
+
+function startVideo() {
+  clearTimeout(retry)
+  // Some players initialize their own speed after metadata or first play.
+  retry = setTimeout(restore, 450)
+  return restore()
 }
 
 plugin.onConfig(config => {
@@ -104,20 +135,25 @@ plugin.onConfig(config => {
 })
 
 plugin.onLoad(async () => {
-  const configured = Number(plugin.getConfig('custom', 1.25))
-  if (Number.isFinite(configured) && configured >= min && configured <= max) savedCustom = configured
-  try {
-    selected = await player.getSpeed()
-  } catch {}
+  const rate = Number(plugin.getConfig('rate', 1))
+  if (Number.isFinite(rate) && rate >= min && rate <= max) preferred = rate
   await ui.menu({ target, columns: 3, options: options() }, choose)
   await player.on('ratechange', state => refresh(state.speed))
   await player.on('play', () => {
     if (slowClock) slowClock.last = performance.now()
+    if (!firstPlay) return
+    firstPlay = false
+    return startVideo()
   })
-  await player.on('videoChanged', state => {
+  await player.on('videoChanged', () => {
     videoEpoch++
-    return refresh(state.speed)
+    firstPlay = true
+    return startVideo()
   })
+  await startVideo()
 })
 
-plugin.onUnload(stopSlowClock)
+plugin.onUnload(() => {
+  clearTimeout(retry)
+  stopSlowClock()
+})

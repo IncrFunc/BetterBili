@@ -21,6 +21,8 @@ async function main() {
     const loader = require('../framework/loader.cjs')
     const platform = require('../platform/manager.cjs')(path.resolve(__dirname, '..'))
     const pkg = platform.folder(path.resolve(__dirname, '../examples/speed-plus'))
+    assert.equal(platform.unpack(fs.readFileSync(path.resolve(__dirname, '../packages/speed-plus-1.0.1.bplugin'), 'utf8')).sha256,pkg.sha256)
+    page.setDefaultTimeout(5000)
     const embeddedRuntime = loader.runtimeCode()
     await page.evaluate(
       `(${embeddedRuntime})(location.href);` +
@@ -45,6 +47,25 @@ async function main() {
     await page.waitForFunction(() => document.querySelector('video').playbackRate === 2)
     assert.equal(await page.locator('.bpx-player-ctrl-playbackrate-result').innerText(), '2.0')
 
+    async function nextRate() {
+      return page.evaluate(async () => {
+        for (;;) {
+          const message = await window.__betterBiliRuntime.next()
+          if (message.type === 'config') return message.value
+          if (message.type === 'failure') throw Error(JSON.stringify(message.value))
+        }
+      })
+    }
+    const preset = await nextRate()
+    assert.equal(preset.rate, 2)
+    const switchVideo = async rate => {
+      await page.locator('video').evaluate(node => {
+        node.playbackRate = 1
+        node.load()
+      })
+      await page.waitForFunction(speed => document.querySelector('video').playbackRate === speed,rate)
+    }
+    await switchVideo(2)
     const custom = page.locator('li[data-value="custom"]')
     await custom.click()
     const input = page.locator('dialog.bb-number-dialog input')
@@ -60,6 +81,14 @@ async function main() {
     await page.waitForFunction(() => document.querySelector('video').playbackRate === 1.75)
     await page.locator('li[data-value="custom"]', { hasText: '自定 1.75×' }).waitFor()
 
+    assert.equal((await nextRate()).rate,1.75)
+    const saved = await nextRate()
+    assert.deepEqual(saved,{custom:1.75,rate:1.75})
+    await switchVideo(1.75)
+    await page.evaluate(() => window.__betterBiliRuntime.apply([]))
+    await page.locator('video').evaluate(node => { node.playbackRate = 1 })
+    await page.evaluate(loader.application([{ ...pkg, config: saved }]))
+    await page.waitForFunction(() => document.querySelector('video').playbackRate === 1.75)
     await page.locator('li[data-value="custom"]').click()
     await input.fill('0.01')
     await input.press('Enter')
@@ -75,7 +104,7 @@ async function main() {
     await page.evaluate(() => window.__betterBiliRuntime.apply([]))
     await page.waitForFunction(() => document.querySelector('video').playbackRate === 1.75)
     assert.equal(await page.locator('.bpx-player-ctrl-playbackrate-result').innerText(), '1.75')
-    console.log('PASS speed-plus: late menu, presets, custom 0.01-16, clock fallback and cleanup')
+    console.log('PASS speed-plus: speed persistence, new video, worker restart, presets, custom 0.01-16, clock fallback and cleanup')
   } finally {
     await browser.close()
   }

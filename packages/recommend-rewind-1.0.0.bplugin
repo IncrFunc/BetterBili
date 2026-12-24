@@ -1,0 +1,34 @@
+{
+  "manifest": {
+    "manifest_version": 1,
+    "slug": "recommend-rewind",
+    "name": "推荐回溯",
+    "version": "1.0.0",
+    "author": "BetterBili",
+    "description": "刷新后找回最近三批首页推荐，点击视频即可播放。",
+    "help": "在首页推荐点击「回溯」，用「上一批」「下一批」切换，点击「返回最新」回到当前列表。默认仅在本次会话保留记录，开启跨重启保存后会将历史推荐保存在本机。",
+    "category": "社区插件",
+    "entry": "index.js",
+    "permissions": [
+      "data",
+      "home.read",
+      "home.ui",
+      "storage",
+      "ui",
+      "video.open"
+    ],
+    "api_level": 1,
+    "sdk_versions": ">=1.1.0",
+    "settings": [
+      {
+        "key": "persist",
+        "type": "boolean",
+        "label": "跨重启保存历史",
+        "description": "仅保存视频信息，不下载视频。关闭后清除已保存的历史。同一客户端的不同账号共用本地记录。",
+        "default": false
+      }
+    ]
+  },
+  "source": "const {home, video, data, ui} = bili\nconst limit = 3\nconst key = 'batches'\nlet latest = [], history = [], cursor = -1, release\nlet persistent = false, saving = Promise.resolve()\n\nfunction unique(items) {\n  const ids = new Set()\n  return items.filter(item => {\n    if (!/^BV[a-zA-Z0-9]{10}$/.test(item?.bvid) || ids.has(item.bvid)) return false\n    ids.add(item.bvid)\n    return true\n  })\n}\n\nfunction sameBatch(a, b) {\n  return a.length === b.length && a.every((item, i) => item.bvid === b[i].bvid)\n}\n\nfunction persist() {\n  if (!persistent) return\n  const batches = history.slice()\n  // Limit only the saved copy to the SDK's one MiB per value.\n  while (new TextEncoder().encode(JSON.stringify(batches)).length > 1000000) {\n    const longest = batches.reduce((a, b) => a.length > b.length ? a : b)\n    batches[batches.indexOf(longest)] = longest.slice(0, Math.floor(longest.length * .8))\n  }\n  saving = saving.then(() => data.set(key, batches)).catch(() => ui.toast('未能保存回溯记录，本次仍可查看'))\n}\n\nfunction record(items) {\n  const next = unique(items)\n  if (!next.length) return\n  if (latest.length && !latest.every((item, i) => item.bvid === next[i]?.bvid)) {\n    // Ignore partial renders, reordering and removal of individual cards.\n    const previousIds = new Set(latest.map(item => item.bvid))\n    if (next.every(item => previousIds.has(item.bvid))) return\n    history = [latest, ...history.filter(batch => !sameBatch(batch, latest) && !sameBatch(batch, next))].slice(0, limit)\n    persist()\n  }\n  latest = next\n}\n\nlet switching = false\nasync function display(index) {\n  if (switching) return\n  if (!history.length) return ui.toast('还没有历史推荐，刷新首页后再来看看')\n  if (!history[index]) return\n  switching = true\n  const previous = release\n  try {\n    release = await home.showRecommendations(history[index], {\n      title: '历史推荐  ' + (index + 1) + ' / ' + history.length,\n      closeLabel: '返回最新',\n      actions: [\n        {id:'older', label:'上一批', disabled:index === history.length - 1},\n        {id:'newer', label:'下一批', disabled:index === 0}\n      ]\n    }, async event => {\n      if (event.closed) {\n        cursor = -1\n        await release?.()\n        release = null\n      } else if (event.bvid) {\n        try { await video.open(event.bvid) }\n        catch { await ui.toast('视频暂时无法打开') }\n      } else if (event.action === 'older') await display(cursor + 1)\n      else if (event.action === 'newer') await display(cursor - 1)\n    })\n    cursor = index\n    await previous?.()\n  } catch { await ui.toast('请回到首页推荐后重试') }\n  finally { switching = false }\n}\n\nplugin.onLoad(async () => {\n  persistent = plugin.getConfig('persist', false)\n  if (persistent) {\n    try {\n      const saved = await data.get(key, [])\n      history = saved.filter(Array.isArray).slice(0, limit).map(unique).filter(batch => batch.length)\n    } catch { await ui.toast('历史记录读取失败，将从本次开始记录') }\n  } else await data.remove(key)\n  await home.onRefresh(record)\n  await home.addButton('回溯', () => display(0))\n})\n\nplugin.onConfig(async ({persist: enabled}) => {\n  if (enabled === persistent) return\n  persistent = enabled\n  if (enabled) persist()\n  else { await saving; await data.remove(key) }\n})\n",
+  "sha256": "00adf9487df999409078045c0d92b37c9e143b56faa3f89ccafd68837b2c3f92"
+}

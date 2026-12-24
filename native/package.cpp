@@ -83,7 +83,8 @@ std::string json_quoted(std::string_view value) {
 bool is_permission(std::string_view value) {
     return value == "player.read" || value == "player.control" || value == "video.read" ||
            value == "danmaku.control" || value == "ui" || value == "hotkey" ||
-           value == "storage" || value == "data";
+           value == "storage" || value == "data" || value == "home.read" ||
+           value == "ui.view" || value == "home.ui" || value == "video.open";
 }
 
 bool valid_identifier(std::string_view value, size_t max_length = 48) {
@@ -463,6 +464,13 @@ CanonicalPackage canonicalize(const Json& root) {
         }
         permissions.push_back(item.as_string());
     }
+    const bool home = std::any_of(permissions.begin(), permissions.end(), [](const std::string& p) {
+        return p == "home.read" || p == "home.ui" || p == "video.open";
+    });
+    if (home && std::any_of(permissions.begin(), permissions.end(), [](const std::string& p) {
+        return p == "player.read" || p == "player.control" || p == "video.read" ||
+               p == "danmaku.control" || p == "hotkey";
+    })) throw std::runtime_error("首页和播放器权限不能混用");
     const Json& source_value = root.get("source");
     if (!source_value.is_string() || source_value.as_string().size() > kMaxSourceBytes ||
         utf8_is_blank(source_value.as_string())) {
@@ -488,6 +496,16 @@ CanonicalPackage canonicalize(const Json& root) {
 
     bool has_assets = false;
     out.assets = normalize_assets(root, has_assets);
+    if (std::find(out.permissions.begin(), out.permissions.end(), "ui.view") != out.permissions.end()) {
+        for (const auto* name : {"assets/view.html", "assets/view.css", "assets/view.js"}) {
+            if (!out.assets.has(name)) throw std::runtime_error("缺少插件界面资源");
+            const auto& asset = out.assets.get(name);
+            const auto& data = asset.get("data").as_string();
+            const size_t size = asset.get("encoding").as_string() == "base64"
+                ? decoded_base64_size(data).value() : data.size();
+            if (size > 131072) throw std::runtime_error("界面文件不能超过 128 KiB");
+        }
+    }
 
     if (manifest.has("api_level")) {
         const Json& level = manifest.get("api_level");

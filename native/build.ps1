@@ -67,6 +67,10 @@ try {
         Remove-Item -LiteralPath $resolved -Recurse -Force
     }
 
+    $updaterOut = Join-Path $bin 'BetterBili.Updater.exe'
+    & $gpp '-std=c++20' '-O2' '-Wall' '-Wextra' '-static' '-municode' (Join-Path $PSScriptRoot 'updater.cpp') '-lshell32' '-lbcrypt' '-ladvapi32' '-o' $updaterOut
+    if ($LASTEXITCODE) { throw 'BetterBili.Updater.exe build failed' }
+
     if (-not $SkipResourceGeneration) {
         & $node gen-resources.cjs
         if ($LASTEXITCODE) { throw 'Embedded resource generation failed' }

@@ -127,7 +127,7 @@ module.exports=function workerHost(source,config,client,call,onError,onReady){
     if(msg.type==='ready'){clearTimeout(startup);onReady?.();return}
     if(msg.type!=='call'||!Number.isSafeInteger(msg.id)||!Array.isArray(msg.args)||typeof msg.op!=='string')return
     try{
-      const limit=10000
+      const limit=['homeShow','dataSet','viewOpen','viewUpdate'].includes(msg.op)?1100000:10000
       if(JSON.stringify(msg.args).length>limit)throw Error('请求过长')
       const value=await call(msg.op,msg.args)
       send({type:'reply',id:msg.id,value})

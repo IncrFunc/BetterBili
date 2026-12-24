@@ -17,17 +17,24 @@ assert.equal(fs.readFileSync(path.join(root,'artifacts','BetterBili.Core.dll.sha
 for(const args of [[],['--self-test']]){
   const result=spawnSync(host,args,{encoding:'utf8',windowsHide:true})
   assert.equal(result.status,0,result.stdout+result.stderr)
-  assert.match(result.stdout,/PASS self-test version=1\.0\.2 abi=2 resources=verified plugins=0/)
+  assert.match(result.stdout,/PASS self-test version=2\.0\.0 abi=2 resources=verified plugins=0/)
 }
 const addon={exports:{}}
 process.dlopen(addon,dll)
 const core=addon.exports
 const methods=['abi','version','sdkVersion','clientVersion','buildInfo','marketHtml','playerAnalyze','resource','resourceBase64','resourceNames','resourceManifest','verifyResources','validatePackage','validateConfig','stateLoad','stateSave','readFile','writeFile']
 assert.deepEqual(Object.keys(core).sort(),[...methods].sort())
-assert.deepEqual({...core.buildInfo()},{version:'1.0.2',sdkVersion:'1.0.2',abi:2,clientVersion:'1.0.2',resourceCount:20})
-const expected=["adapters/player.cjs","adapters/router.cjs","adapters/sidebar.cjs","adapters/theme.cjs","client.version","framework/bootstrap.cjs","framework/loader.cjs","market.html","platform/config.cjs","platform/manager.cjs","platform/package.cjs","platform/recovery.cjs","platform/rules.cjs","platform/storage.cjs","sdk/client.cjs","sdk/controls.cjs","sdk/index.d.ts","sdk/runtime.cjs","sdk/worker.cjs","version.json"]
+assert.deepEqual({...core.buildInfo()},{version:'2.0.0',sdkVersion:'2.0.0',abi:2,clientVersion:'2.0.0',resourceCount:26})
+const updaterResource='updater/BetterBili.Updater.exe'
+const expected=["adapters/home-source.cjs","adapters/home.cjs","adapters/player.cjs","adapters/router.cjs","adapters/sidebar.cjs","adapters/theme.cjs","client.version","framework/bootstrap.cjs","framework/loader.cjs","market.html","platform/config.cjs","platform/manager.cjs","platform/online.cjs","platform/package.cjs","platform/recovery.cjs","platform/releases.cjs","platform/rules.cjs","platform/storage.cjs","sdk/client.cjs","sdk/controls.cjs","sdk/index.d.ts","sdk/runtime.cjs","sdk/view.cjs","sdk/worker.cjs","updater/BetterBili.Updater.exe","version.json"]
 assert.deepEqual([...core.resourceNames()].sort(),expected)
-for(const name of expected)assert.equal(core.resource(name),name==='market.html'?require('../market/build.cjs')():name==='adapters/router.cjs'?require('../market/build.cjs').routeModule():fs.readFileSync(path.join(root,...name.split('/')),'utf8'),name)
+for(const name of expected){
+  if(name===updaterResource){
+    assert.equal(core.resourceBase64(name).replace(/\s+/g,''),fs.readFileSync(path.join(root,'native','bin','BetterBili.Updater.exe')).toString('base64'))
+  }else{
+    assert.equal(core.resource(name),name==='market.html'?require('../market/build.cjs')():name==='adapters/router.cjs'?require('../market/build.cjs').routeModule():fs.readFileSync(path.join(root,...name.split('/')),'utf8'),name)
+  }
+}
 assert.equal(core.verifyResources().ok,true)
 assert(!core.resourceNames().some(name=>/pages|bridge|examples|plugins|\.bplugin$/i.test(name)))
 const binary=fs.readFileSync(dll)
@@ -35,7 +42,7 @@ for(const marker of ['bili.theme','theme.global','theme.page','ui.page','pages.c
   assert(!binary.includes(Buffer.from(marker,'utf8')),'DLL 包含播放器范围外标记: '+marker)
 }
 const platform=require('../platform/manager.cjs')(root)
-for(const id of ['quick-replay','speed-plus']){
+for(const id of ['quick-replay','speed-plus','recommend-rewind']){
   const pkg=platform.folder(path.join(root,'examples',id))
   const checked=core.validatePackage(JSON.stringify(pkg),pkg.sha256)
   assert.equal(checked.ok,true,checked.error)

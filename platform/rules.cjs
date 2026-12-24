@@ -1,6 +1,6 @@
 'use strict'
 const reserved=new Set(['constructor','prototype','con','prn','aux','nul',...Array.from({length:10},(_,i)=>'com'+i),...Array.from({length:10},(_,i)=>'lpt'+i)])
-const permissions=['player.read','player.control','video.read','danmaku.control','ui','hotkey','storage','data']
+const permissions=['player.read','player.control','video.read','danmaku.control','ui','hotkey','storage','data','home.read','home.ui','video.open','ui.view']
 const apiLevel=1,maxPackage=8388608,maxConfig=8192,maxData=5242880
 function check(ok,message){if(!ok)throw Error(message)}
 function slug(id){

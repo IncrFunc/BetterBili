@@ -1,0 +1,30 @@
+{
+  "manifest_version": 1,
+  "slug": "recommend-rewind",
+  "name": "推荐回溯",
+  "version": "2.0.0",
+  "author": "BetterBili",
+  "description": "刷新后找回最近三批首页推荐，点击视频即可播放。",
+  "help": "在首页刷新键上方点击时钟图标「回溯推荐」，用「上一批」「下一批」切换，点击「返回最新」回到当前列表。默认仅在本次会话保留记录，开启跨重启保存后会将历史推荐保存在本机。",
+  "entry": "index.js",
+  "permissions": [
+    "home.read",
+    "home.ui",
+    "ui.view",
+    "video.open",
+    "ui",
+    "storage",
+    "data"
+  ],
+  "api_level": 1,
+  "sdk_versions": ">=2.0.0",
+  "settings": [
+    {
+      "key": "persist",
+      "type": "boolean",
+      "label": "跨重启保存历史",
+      "description": "仅保存视频信息，不下载视频。关闭后清除已保存的历史。同一客户端的不同账号共用本地记录。",
+      "default": false
+    }
+  ]
+}

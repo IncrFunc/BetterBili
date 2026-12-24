@@ -1,0 +1,49 @@
+{
+  "manifest": {
+    "manifest_version": 1,
+    "slug": "speed-plus",
+    "name": "倍速增强",
+    "version": "1.0.1",
+    "author": "BetterBili",
+    "description": "提供常用倍速档位和 0.01 到 16 倍的自定义倍速。",
+    "help": "在播放器倍速菜单中提供 0.5、1、1.5、2、4 和自定义档位。切换视频或重新打开播放器时，自动恢复上次在倍速菜单中选择的速度。",
+    "category": "社区插件",
+    "entry": "index.js",
+    "permissions": [
+      "player.control",
+      "player.read",
+      "storage",
+      "ui"
+    ],
+    "api_level": 1,
+    "settings": [
+      {
+        "key": "rate",
+        "type": "number",
+        "label": "记忆倍速",
+        "min": 0.01,
+        "max": 16,
+        "step": 0.01,
+        "default": 1
+      },
+      {
+        "key": "custom",
+        "type": "number",
+        "label": "自定义倍速",
+        "min": 0.01,
+        "max": 16,
+        "step": 0.01,
+        "default": 1.25
+      }
+    ],
+    "icon": "assets/icon.svg"
+  },
+  "source": "const { player, ui } = bili\nconst presets = [0.5, 1, 1.5, 2, 4]\nconst target = 'playbackrate'\nconst min = 0.01\nconst max = 16\nconst step = 0.01\n\nlet selected = 1\nlet savedCustom = 1.25\nlet editor = false\nlet videoEpoch = 0\nlet slowClock = null\n\nfunction options() {\n  const isCustom = !presets.includes(selected)\n  return [\n    ...presets.map(rate => ({\n      id: String(rate),\n      label: rate + '×',\n      selected: rate === selected\n    })),\n    {\n      id: 'custom',\n      label: isCustom ? '自定 ' + Number(selected.toFixed(2)) + '×' : '自定倍速',\n      selected: isCustom\n    }\n  ]\n}\n\nasync function refresh(rate) {\n  if (rate === selected) return\n  selected = rate\n  await ui.updateMenu(target, options())\n}\n\nfunction stopSlowClock() {\n  if (slowClock) clearInterval(slowClock.timer)\n  slowClock = null\n}\n\nasync function useSlowClock(rate) {\n  const token = await player.holdClock(rate)\n  const state = { last: performance.now(), busy: false }\n  slowClock = state\n  state.timer = setInterval(async () => {\n    if (state.busy) return\n    state.busy = true\n    const now = performance.now()\n    const delta = (now - state.last) * rate / 1000\n    state.last = now\n    try {\n      const active = await player.stepClock(token, delta)\n      if (!active && slowClock === state) stopSlowClock()\n    } finally {\n      state.busy = false\n    }\n  }, Math.min(500, Math.round(12 / rate)))\n}\n\nasync function choose(id) {\n  if (editor) return\n  const epoch = videoEpoch\n  let rate = Number(id)\n  if (id === 'custom') {\n    editor = true\n    try {\n      rate = await ui.numberInput({\n        title: '自定义倍速',\n        min,\n        max,\n        step,\n        value: presets.includes(selected) ? savedCustom : Number(selected.toFixed(2)),\n        hint: '支持 0.01 到 16，最多两位小数',\n        notice: { below: 0.07, text: '极慢速会使用平滑步进播放' }\n      })\n    } finally {\n      editor = false\n    }\n  }\n  if (epoch !== videoEpoch || rate === null) return\n  if (!Number.isFinite(rate) || rate < min || rate > max || +rate.toFixed(2) !== rate) return\n  await enqueue(async () => {\n    if (epoch !== videoEpoch) return\n    await applyRate(rate)\n    preferred = rate\n    await plugin.setConfig('rate', rate)\n    if (id === 'custom') await plugin.setConfig('custom', rate)\n  })\n}\n\n// A client reset or temporary acceleration can change selected, never preferred.\nlet preferred = 1\nlet pending = Promise.resolve()\nlet firstPlay = true\nlet retry\nfunction enqueue(task) {\n  pending = pending.then(task).catch(error => ui.toast('倍速设置失败：' + error.message))\n  return pending\n}\n\nasync function applyRate(rate) {\n  try {\n    await player.setSpeed(rate)\n    stopSlowClock()\n  } catch (error) {\n    if (rate >= 0.07 || !String(error).includes('NotSupportedError')) throw error\n    stopSlowClock()\n    await useSlowClock(rate)\n  }\n  await refresh(rate)\n}\n\nfunction restore() {\n  const epoch = videoEpoch\n  return enqueue(async () => {\n    let actual\n    try { actual = await player.getSpeed() }\n    catch { return } // The player may not have mounted yet.\n    if (epoch !== videoEpoch) return\n    if (actual !== preferred) await applyRate(preferred)\n    else await refresh(actual)\n  })\n}\n\nfunction startVideo() {\n  clearTimeout(retry)\n  // Some players initialize their own speed after metadata or first play.\n  retry = setTimeout(restore, 450)\n  return restore()\n}\n\nplugin.onConfig(config => {\n  const value = Number(config.custom)\n  if (Number.isFinite(value) && value >= min && value <= max) savedCustom = value\n})\n\nplugin.onLoad(async () => {\n  const rate = Number(plugin.getConfig('rate', 1))\n  if (Number.isFinite(rate) && rate >= min && rate <= max) preferred = rate\n  await ui.menu({ target, columns: 3, options: options() }, choose)\n  await player.on('ratechange', state => refresh(state.speed))\n  await player.on('play', () => {\n    if (slowClock) slowClock.last = performance.now()\n    if (!firstPlay) return\n    firstPlay = false\n    return startVideo()\n  })\n  await player.on('videoChanged', () => {\n    videoEpoch++\n    firstPlay = true\n    return startVideo()\n  })\n  await startVideo()\n})\n\nplugin.onUnload(() => {\n  clearTimeout(retry)\n  stopSlowClock()\n})\n",
+  "sha256": "e78c65dc508c1974ff1f6797dd34416ae14a312c8fdc262677a011d51237a8ee",
+  "assets": {
+    "assets/icon.svg": {
+      "encoding": "base64",
+      "data": "PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+CiAgPHBhdGggZmlsbD0iI2ZmZiIgZD0iTTcuNSA0Ljh2MTQuNGExIDEgMCAwIDAgMS41My44NWwxMS4yLTcuMmExIDEgMCAwIDAgMC0xLjdsLTExLjItNy4yYTEgMSAwIDAgMC0xLjUzLjg1WiIvPgo8L3N2Zz4K"
+    }
+  }
+}

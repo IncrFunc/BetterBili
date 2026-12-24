@@ -1,15 +1,15 @@
-# BetterBili.Core 1.0.2
+# BetterBili.Core 2.0.0
 
-`BetterBili.Core.dll` 是 Windows x64 的 C++20 原生核心，版本 `1.0.2`，SDK `1.0.2`，ABI `2`。它不内嵌 QuickJS 或 WebView2。插件脚本由客户端 Electron 的 Chromium/V8 执行，Core 负责原生校验、状态、播放计算和内嵌框架资源。
+`BetterBili.Core.dll` 是 Windows x64 的 C++20 原生核心，版本 `2.0.0`，SDK `2.0.0`，ABI `2`。它不内嵌 QuickJS 或 WebView2。插件脚本由客户端 Electron 的 Chromium/V8 执行，Core 负责原生校验、状态、播放计算和内嵌框架资源。
 
 ## 发布产物
 
 - `release/BetterBili.Core.dll` 是唯一发布文件。
 - `artifacts/BetterBili.Core.dll.sha256` 保存发布文件校验值。
-- `native/bin/` 保存构建中间产物和 `BetterBili.TestHost.exe`。
+- `native/bin/` 保存构建中间产物、`BetterBili.TestHost.exe` 和 `BetterBili.Updater.exe`。
 - `release/` 会在每次构建后清理为只包含 Core DLL。
 
-Core 内嵌 20 项资源，详见 [资源清单](../docs/resource-manifest.json)。资源不包含示例插件、`.bplugin`、主题插件、自定义插件页面或外部桥接脚本。
+Core 内嵌 26 项资源，包括独立更新程序 `BetterBili.Updater.exe`，详见 [资源清单](../docs/resource-manifest.json)。更新程序在用户点击「重启并更新」时释放到 `BetterBili/updates/`，不随发布包单独分发。资源不包含示例插件、`.bplugin`、主题插件、自定义插件页面或外部桥接脚本。
 
 ## N-API
 
@@ -24,7 +24,13 @@ Core 内嵌 20 项资源，详见 [资源清单](../docs/resource-manifest.json)
 | 状态 | `stateLoad`、`stateSave` |
 | 文件 | `readFile`、`writeFile` |
 
-`buildInfo()` 返回 `{version, sdkVersion, abi, clientVersion, resourceCount}`。`resourceNames()` 当前返回 20 项名称。`verifyResources()` 会重新计算每项内嵌资源的 SHA-256。
+`buildInfo()` 返回 `{version, sdkVersion, abi, clientVersion, resourceCount}`。`resourceNames()` 当前返回 26 项名称。`verifyResources()` 会重新计算每项内嵌资源的 SHA-256。
+
+## 独立更新程序
+
+`updater.cpp` 编译为 `BetterBili.Updater.exe`，只负责本地替换、重启确认和回滚，不负责联网下载。Core 在下载完成后传入目标 DLL、已校验更新包、客户端程序、原始摘要、新版本摘要、随机令牌和状态文件路径。
+
+更新程序用 Windows `ReplaceFileW` 原子替换 DLL 并保留旧文件备份。新客户端启动后，Core 写入包含更新令牌和版本的确认文件。更新程序确认令牌、版本、进程存活时间均符合要求后删除备份。替换失败、启动失败、确认超时或新进程提前退出时，恢复旧 DLL 并重新启动客户端。回滚失败时保留 `.rollback.<token>.bak` 文件，并在插件页显示恢复提示。
 
 `validateConfig(configJson, manifestJson?)` 校验配置对象。传入规范化清单时，会同时校验声明字段、类型、范围和选项。
 
@@ -52,10 +58,11 @@ Core 内嵌 20 项资源，详见 [资源清单](../docs/resource-manifest.json)
 
 构建脚本依次执行以下步骤：
 
-1. 运行 `gen-resources.cjs`，生成资源头文件、版本信息和 `docs/resource-manifest.json`。
-2. 编译 `core.cpp`、`player.cpp`、`package.cpp`、`state.cpp`、`resources.cpp`、`napi_addon.cpp`、`json.cpp` 和 `util.cpp`。
-3. 生成 DLL 和 `BetterBili.TestHost.exe`。
-4. 清理 `release/`，复制唯一 DLL，并写入 SHA-256。
+1. 编译 `updater.cpp` 为 `BetterBili.Updater.exe`。
+2. 运行 `gen-resources.cjs`，把更新程序和其他框架资源写入资源头文件、版本信息和 `docs/resource-manifest.json`。
+3. 编译 `core.cpp`、`player.cpp`、`package.cpp`、`state.cpp`、`resources.cpp`、`napi_addon.cpp`、`json.cpp` 和 `util.cpp`。
+4. 生成 DLL 和 `BetterBili.TestHost.exe`。
+5. 清理 `release/`，复制唯一 DLL，并写入 SHA-256。
 
 ## 测试
 

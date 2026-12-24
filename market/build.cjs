@@ -24,7 +24,8 @@ function routeModule() {
 
 async function standalone(payload){
   if(payload?.action==='openExternal'){
-    if(payload.url!=='https://github.com/IncrFunc/BetterBili')throw Error('不支持的链接')
+    if(!/^https:\/\/github\.com\/IncrFunc\/BetterBili\/releases\/download\/v?\d+\.\d+\.\d+\/BetterBili\.Core\.dll$/.test(payload.url)&&
+       payload.url!=='https://github.com/IncrFunc/BetterBili'&&!/^https:\/\/github\.com\/IncrFunc\/BetterBili\/releases\/tag\/v?[0-9]+\.[0-9]+\.[0-9]+$/.test(payload.url))throw Error('不支持的链接')
     window.open(payload.url,'_blank','noopener')
     return
   }

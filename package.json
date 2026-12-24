@@ -1,11 +1,12 @@
 {
   "name": "betterbili",
-  "version": "1.0.2",
+  "version": "2.0.0",
   "private": true,
-  "description": "BetterBili player plugin framework and native Core",
+  "description": "BetterBili home and player plugin framework and native Core",
   "scripts": {
-    "test:core": "node tests/native.test.cjs && node tests/loader.test.cjs && node tests/platform.test.cjs",
-    "test:browser": "node tests/market.test.cjs && node tests/native-route.test.cjs && node tests/sidebar.test.cjs && node tests/controls.test.cjs && node tests/speed-plus.test.cjs && node tests/player.test.cjs",
+    "test:online": "node tests/online-live.test.cjs",
+    "test:core": "node tests/native.test.cjs && node tests/loader.test.cjs && node tests/platform.test.cjs && node tests/updater.test.cjs && node tests/updater-loader.test.cjs",
+    "test:browser": "node tests/market.test.cjs && node tests/online.test.cjs && node tests/native-route.test.cjs && node tests/sidebar.test.cjs && node tests/controls.test.cjs && node tests/speed-plus.test.cjs && node tests/player.test.cjs && node tests/home.test.cjs",
     "test": "npm run test:core && npm run test:browser"
   },
   "engines": {

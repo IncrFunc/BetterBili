@@ -1,14 +1,14 @@
 # BetterBili 插件协议 1
 
-本文档是 BetterBili 1.0.2 的冻结协议。插件包、宿主和 SDK 必须使用同一组版本边界。
+本文档是 BetterBili 2.0.0 的冻结协议。插件包、宿主和 SDK 必须使用同一组版本边界。
 
 | 边界 | 冻结值 |
 | --- | --- |
 | `.bplugin` 协议 | `manifest_version: 1` |
 | 插件 API | `API Level 1` |
 | Core ABI | `2` |
-| Core 版本 | `1.0.2` |
-| SDK 版本 | `1.0.2` |
+| Core 版本 | `2.0.0` |
+| SDK 版本 | `2.0.0` |
 
 Core 和 SDK 的补丁版本不改变协议。包结构、清单语义、权限或运行时消息需要变化时，必须提升对应边界版本。
 
@@ -20,7 +20,7 @@ Core 和 SDK 的补丁版本不改变协议。包结构、清单语义、权限�
 | --- | --- | --- | --- |
 | `manifest` | 是 | object | 插件清单 |
 | `source` | 是 | string | `index.js` 源码，最大 128 KiB |
-| `assets` | 否 | object | 包内静态资源 |
+| `assets` | 否 | object | 包内图片和独立界面资源 |
 | `sha256` | 是 | string | 规范化包内容的 SHA-256 |
 
 整个包最大 8 MiB。`sha256` 根据规范化后的 `manifest`、`source` 和 `assets` 计算。
@@ -54,10 +54,14 @@ Core 和 SDK 的补丁版本不改变协议。包结构、清单语义、权限�
 
 ## 权限
 
-权限是插件调用宿主能力的唯一授权边界。
+声明任一首页权限的插件在主窗口运行，需设置 `sdk_versions` 为 `>=2.0.0` 或兼容范围。首页权限与播放器专属权限不能混用。首页可使用 `ui.view`（须同时有 `home.ui`）、 `storage`、`data` 和 `ui`（仅提示）。
 
 | 权限 | 开放能力 |
 | --- | --- |
+| `ui.view` | 打开独立 HTML/CSS/JS 界面并与插件通信 |
+| `home.read` | 读取首页推荐卡片，订阅列表变化 |
+| `home.ui` | 添加首页按钮、展示视频列表和恢复原列表 |
+| `video.open` | 从首页推荐打开指定 BV 号的点播视频 |
 | `player.read` | 读取播放状态、事件、统计、缓冲和分辨率 |
 | `player.control` | 播放、暂停、跳转、倍速、音量、循环、镜像、画中画和时钟控制 |
 | `video.read` | 读取视频标题和时长 |
@@ -88,7 +92,7 @@ Core 和 SDK 的补丁版本不改变协议。包结构、清单语义、权限�
 
 ## 资源
 
-`assets` 最多包含 64 项，每项路径必须以 `assets/` 开头。单个资源最大 2 MiB，资源总计最大 5 MiB。
+`assets` 最多包含 64 项，每项路径必须以 `assets/` 开头。声明 `ui.view` 后必须包含 `assets/view.html`、`assets/view.css`、`assets/view.js` 三个 UTF-8 文件，每个最大 128 KiB。其他单个资源最大 2 MiB，资源总计最大 5 MiB。
 
 每个资源使用以下结构。
 

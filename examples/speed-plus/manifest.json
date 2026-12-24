@@ -2,16 +2,17 @@
   "manifest_version": 1,
   "slug": "speed-plus",
   "name": "倍速增强",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "author": "BetterBili",
   "description": "提供常用倍速档位和 0.01 到 16 倍的自定义倍速。",
-  "help": "在播放器倍速菜单中提供 0.5、1、1.5、2、4 和自定义档位。自定义值会保存为插件配置。",
+  "help": "在播放器倍速菜单中提供 0.5、1、1.5、2、4 和自定义档位。切换视频或重新打开播放器时，自动恢复上次在倍速菜单中选择的速度。",
   "category": "社区插件",
   "entry": "index.js",
   "icon": "assets/icon.svg",
   "permissions": ["player.read", "player.control", "ui", "storage"],
   "api_level": 1,
   "settings": [
+    {"key": "rate", "type": "number", "label": "记忆倍速", "min": 0.01, "max": 16, "step": 0.01, "default": 1},
     {"key": "custom", "type": "number", "label": "自定义倍速", "min": 0.01, "max": 16, "step": 0.01, "default": 1.25}
   ]
 }

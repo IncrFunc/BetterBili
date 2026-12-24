@@ -12,7 +12,7 @@ function init(id){
   fs.mkdirSync(dest)
   const manifest={manifest_version:1,slug:id,name:id,version:'1.0.0',author:'本地开发者',
     category:'社区插件',description:'本地开发的 BetterBili 播放器插件。',help:'请在 index.js 中实现播放器功能。',
-    entry:'index.js',permissions:['player.control','ui'],api_level:1,sdk_versions:'>=1.0.2'}
+    entry:'index.js',permissions:['player.control','ui'],api_level:1,sdk_versions:'>=2.0.0'}
   const source='plugin.onLoad(async () => {\n  await bili.ui.toast("播放器插件已加载")\n})\n'
   fs.writeFileSync(path.join(dest,'manifest.json'),JSON.stringify(manifest,null,2)+'\n')
   fs.writeFileSync(path.join(dest,'index.js'),source)
@@ -28,12 +28,18 @@ function publish(pkg,dir){
 }
 function index(dir){
   const entries=fs.readdirSync(dir).filter(file=>file.endsWith('.bplugin')).sort().map(file=>{
-    const bytes=api.read(path.join(dir,file),8388608),pkg=check(api.unpack(bytes))
+    const full=path.join(dir,file),stat=fs.lstatSync(full)
+    if(!stat.isFile()||stat.size>8388608)throw Error('仅支持 8 MiB 以内的普通插件包')
+    const bytes=fs.readFileSync(full),pkg=check(api.unpack(bytes.toString('utf8').replace(/^\uFEFF/,'')))
     if(file!==pkg.manifest.slug+'-'+pkg.manifest.version+'.bplugin')throw Error('包名与清单不一致')
-    return {...pkg.manifest,file,sha256:require('crypto').createHash('sha256').update(bytes).digest('hex')}
+    const icon=pkg.assets?.[pkg.manifest.icon]
+    const iconAsset=icon&&Buffer.byteLength(icon.data)<=32768?icon:undefined
+    return {...pkg.manifest,file,iconAsset,sha256:require('crypto').createHash('sha256').update(bytes).digest('hex')}
   })
   const out=path.join(dir,'index.json')
-  fs.writeFileSync(out,JSON.stringify({format:1,plugins:entries},null,2)+'\n')
+  const json=JSON.stringify({format:1,plugins:entries},null,2)+'\n'
+  if(entries.length>100||Buffer.byteLength(json)>1048576)throw Error('市场索引最多 100 项、1 MiB')
+  fs.writeFileSync(out,json)
   return out
 }
 const [command,input,destination]=process.argv.slice(2)

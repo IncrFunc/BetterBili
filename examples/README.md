@@ -1,6 +1,15 @@
 # 示例插件
 
-两个示例都面向 BetterBili 1.0.2，只使用播放器 SDK，不依赖 Core 内预装内容。
+示例均单独打包，按需安装。
+
+## recommend-rewind
+
+界面位于 assets/view.html、assets/view.css 和 assets/view.js。需要 BetterBili 2.0.0 或更高版本。刷新后点击「回溯」查看最近三批历史推荐。
+
+```powershell
+node sdk/cli.cjs check examples/recommend-rewind
+node sdk/cli.cjs pack examples/recommend-rewind packages
+```
 
 ## quick-replay
 
@@ -13,7 +22,7 @@ node sdk\cli.cjs pack examples\quick-replay packages
 
 ## speed-plus
 
-在播放器倍速菜单中提供 `0.5`、`1`、`1.5`、`2`、`4` 和自定义档位。自定义倍速支持 `0.01` 到 `16`，输入值会保存为插件配置。
+在播放器倍速菜单中提供 `0.5`、`1`、`1.5`、`2`、`4` 和自定义档位。自定义倍速支持 `0.01` 到 `16`，切换视频或重开播放器时恢复上次选择的倍速，自定义输入值单独保存。
 
 ```powershell
 node sdk\cli.cjs check examples\speed-plus

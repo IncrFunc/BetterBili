@@ -1,13 +1,19 @@
 'use strict'
 
-module.exports = function manager(root, core) {
+module.exports = function manager(root, core, fetchFile, fetchLatest, fetchCore) {
   const fs=require('fs'),path=require('path')
+  const crypto=require('crypto')
   const {check,slug,permissions,apiLevel,maxPackage}=require('./rules.cjs')
   const {read,writeExclusive,writeAtomic,load,save,dataFile,data}=require('./storage.cjs')(root,core)
   const {config,normalizeSettings,normalizeConfigValues,validateNativeConfig}=require('./config.cjs')(core)
-  const {pack,folder,unpack,imageDataUrl,newer,compatibility,clientVersion,sdkVersion}=
-    require('./package.cjs')(core,read,normalizeSettings)
+  const packages=require('./package.cjs')(core,read,normalizeSettings)
+  const {pack,folder,unpack,imageDataUrl,newer,compatibility,clientVersion,sdkVersion}=packages
+  const online=require('./online.cjs')(root,{read,writeAtomic},packages,fetchFile)
   const {report}=require('./recovery.cjs')(load,save,config,log)
+  const updates=require('./releases.cjs').releases(info().version,newer,fetchLatest,{root,fetchCore})
+  function refreshOnline(force=false){
+    return Promise.all([online.refresh(force),updates.refresh(force)])
+  }
   const logs=[]
   function log(id,message){
     logs.push(new Date().toLocaleTimeString()+'  '+id+'  '+String(message).slice(0,240))
@@ -54,10 +60,17 @@ module.exports = function manager(root, core) {
       const next=found.get(id)
       if(!next||newer(item.manifest.version,next.manifest.version)||(item.dev&&!state.developer))found.set(id,item)
     }
+    for(const [id,remote] of online.entries){
+      const local=found.get(id)
+      if(local?.dev||state.plugins[id]?.dev)continue
+      if(!local||newer(remote.manifest.version,local.manifest.version)){
+        if(!local||remote.compatible)found.set(id,remote)
+      }
+    }
     const analysis=analyze(state)
     const catalog=Array.from(found,([id,pkg])=>{
-      const old=state.plugins[id],compat=compatibility(pkg.manifest),schema=pkg.manifest.settings||[]
-      const card={...pkg.manifest,external:true,dev:pkg.dev,hash:pkg.sha256,update:!!old&&(old.sha256!==pkg.sha256||old.dev!==pkg.dev),
+      const old=state.plugins[id],compat=compatibility(pkg.manifest),schema=(old?.manifest||pkg.manifest).settings||[]
+      const card={...pkg.manifest,external:true,online:!!pkg.online,dev:pkg.dev,hash:pkg.sha256,update:!!old&&(old.sha256!==pkg.sha256||old.dev!==pkg.dev),
         current:old?.manifest.version,currentDev:old?.dev,canConfigure:old?.manifest.permissions.includes('storage'),
         addedPermissions:old?pkg.manifest.permissions.filter(permission=>!old.manifest.permissions.includes(permission)):[],
         settings:normalizeConfigValues(schema,state.config[id]||{}),settingsSchema:schema,compatible:compat.ok,
@@ -69,7 +82,7 @@ module.exports = function manager(root, core) {
       if(previewUrl)card.previewUrl=previewUrl
       return card
     })
-    return {catalog,installed,developer:state.developer,logs:logs.slice(-30),errors,
+    return {catalog,coreUpdate:updates.state,marketStatus:online.status,installed,developer:state.developer,logs:logs.slice(-30),errors,
       safeMode:safeModeOverride||state.safe_mode,safeModePersisted:state.safe_mode,failures:state.failures,
       apiLevel,clientVersion,permissions:[...permissions]}
   }
@@ -82,11 +95,80 @@ module.exports = function manager(root, core) {
     check(compat.ok,'插件不兼容: '+compat.reasons.join('，'))
   }
   function info(){
-    return {version:typeof core?.version==='function'?core.version():'1.0.2',
+    return {version:typeof core?.version==='function'?core.version():'2.0.0',
       sdkVersion,
       apiLevel,clientVersion,permissions:[...permissions]}
   }
-  function change({action,slug:id,hash,value}){
+  function ensureUpdatesDir(){
+    const dir=path.join(root,'updates')
+    fs.mkdirSync(dir,{recursive:true})
+    const stat=fs.lstatSync(dir)
+    check(stat.isDirectory()&&!stat.isSymbolicLink(),'更新目录不可用')
+    return dir
+  }
+  function extractUpdater(){
+    const dir=ensureUpdatesDir()
+    const encoded=typeof core?.resourceBase64==='function'?core.resourceBase64('updater/BetterBili.Updater.exe'):''
+    const bytes=Buffer.from(String(encoded||'').replace(/\s+/g,''),'base64')
+    check(bytes.length>100000&&bytes.subarray(0,2).toString('ascii')==='MZ','Core 内嵌更新程序无效')
+    const file=path.join(dir,'BetterBili.Updater.exe')
+    const hash=crypto.createHash('sha256').update(bytes).digest('hex')
+    let current=''
+    try{current=crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex')}catch{}
+    if(current!==hash){
+      const temp=file+'.'+process.pid+'.tmp'
+      fs.rmSync(temp,{force:true})
+      fs.writeFileSync(temp,bytes,{flag:'wx'})
+      fs.renameSync(temp,file)
+    }
+    return file
+  }
+  function prepareCoreUpdate(hostPath){
+    const staged=updates.stage()
+    const target=path.join(root,'BetterBili.Core.dll')
+    const dir=ensureUpdatesDir()
+    check(typeof hostPath==='string'&&path.isAbsolute(hostPath)&&/\.exe$/i.test(hostPath),'客户端程序路径无效')
+    check(fs.lstatSync(hostPath).isFile(),'客户端程序不存在')
+    const stat=fs.lstatSync(target)
+    check(stat.isFile()&&!stat.isSymbolicLink(),'当前 Core 文件不可用')
+    const originalSha=crypto.createHash('sha256').update(fs.readFileSync(target)).digest('hex')
+    const token=crypto.randomBytes(16).toString('hex')
+    const updater=extractUpdater()
+    const status=path.join(dir,'status.json')
+    const ack=path.join(dir,'ack-'+token+'.json')
+    return {
+      executable:updater,cwd:dir,token,
+      args:[
+        '--target',target,'--staged',staged.file,'--host',hostPath,'--ack',ack,'--status',status,
+        '--original-sha',originalSha,'--sha256',staged.sha256,'--version',staged.version,'--token',token,
+        '--timeout-ms','30000','--stable-ms','2000'
+      ]
+    }
+  }
+  async function marketChange(payload){
+    if(payload.action==='marketStatus')return
+    if(payload.action==='downloadCoreUpdate'){
+      await updates.download()
+      return
+    }
+    if(payload.action==='dismissCoreUpdate'){
+      updates.dismiss()
+      return
+    }
+    if(payload.action==='refreshOnline'){
+      refreshOnline(true)
+      return
+    }
+    if(payload.online&&['install','update'].includes(payload.action)){
+      const id=slug(payload.slug)
+      const pkg=await online.acquire(id,payload.hash)
+      const card=snapshot().catalog.find(item=>item.slug===id)
+      check(card?.online&&card.hash===payload.hash,'插件状态已变化，请重新确认')
+      applyChange({...payload,hash:pkg.sha256},pkg)
+    }else change(payload)
+  }
+  function change(payload){return applyChange(payload)}
+  function applyChange({action,slug:id,hash,value},downloaded){
     const state=load()
     function dir(name){
       const dest=path.join(root,name)
@@ -127,7 +209,7 @@ module.exports = function manager(root, core) {
     if(action==='template'){
       check(state.developer,'请先开启开发者模式')
       const sample={manifest_version:1,slug:id,name:id,version:'1.0.0',author:'本地开发者',category:'社区插件',
-        description:'本地开发的 BetterBili 播放器插件。',help:'请在 index.js 中实现插件功能。',entry:'index.js',permissions:['player.control','ui'],api_level:1,sdk_versions:'>=1.0.2'}
+        description:'本地开发的 BetterBili 播放器插件。',help:'请在 index.js 中实现插件功能。',entry:'index.js',permissions:['player.control','ui'],api_level:1,sdk_versions:'>=2.0.0'}
       const source='plugin.onLoad(async () => {\n  await bili.ui.toast("播放器插件已加载")\n})\n'
       const dest=path.join(dir('plugins_dev'),slug(id))
       fs.mkdirSync(dest)
@@ -143,7 +225,7 @@ module.exports = function manager(root, core) {
       slug(id)
       const old=state.plugins[id]
       if(action==='install'||action==='update'||action==='reload'){
-        const pkg=scan(state).found.get(id)
+        const pkg=downloaded||scan(state).found.get(id)
         check(pkg&&pkg.sha256===hash,'插件已变化，请刷新后确认')
         if(action==='install')check(!old,'插件已安装')
         if(action==='update')check(old&&(pkg.dev||(old.dev&&!state.developer)||newer(pkg.manifest.version,old.manifest.version)||
@@ -155,10 +237,24 @@ module.exports = function manager(root, core) {
         }
         checkInstallable(pkg)
         const {assets, ...installedPackage}=pkg
-        state.plugins[id]={...installedPackage,enabled:true}
+        if(pkg.manifest.permissions.includes('ui.view'))installedPackage.view=packages.viewFiles(assets)
+        state.plugins[id]={...installedPackage,enabled:downloaded&&old?old.enabled:true}
+        if(downloaded&&old?.quarantined){
+          state.plugins[id].quarantined=true
+          state.plugins[id].failure=old.failure
+        }
         state.config[id]=normalizeConfigValues(pkg.manifest.settings||[],state.config[id])
         validateNativeConfig(pkg.manifest,state.config[id])
-        delete state.plugins[id].quarantined;delete state.plugins[id].failure;delete state.failures[id]
+        if(!state.plugins[id].quarantined)delete state.failures[id]
+        if(downloaded){
+          const file=path.join(dir('packages'),id+'-'+pkg.manifest.version+'.bplugin')
+          check(!fs.existsSync(file),'本地已有同版本文件，请刷新后重试')
+          const {dev,...archive}=pkg
+          writeExclusive(file,JSON.stringify(archive))
+          try{save(state)}catch(error){fs.rmSync(file,{force:true});throw error}
+          log(id,action)
+          return
+        }
       }else{
         check(old,'插件未安装')
         if(action==='enable'){
@@ -180,6 +276,6 @@ module.exports = function manager(root, core) {
     save(state)
     log(id||'开发者模式',action)
   }
-  return {slug,pack,folder,unpack,read,snapshot,active,change,report,data,info,log,
+  return {slug,pack,folder,unpack,read,snapshot,active,change,marketChange,refreshOnline,prepareCoreUpdate,coreUpdate:()=>updates.state,marketStatus:()=>online.status,report,data,info,log,
     setSafeModeOverride(value){safeModeOverride=value===true},apiLevel,clientVersion}
 }

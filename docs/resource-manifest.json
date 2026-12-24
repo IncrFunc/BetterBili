@@ -1,14 +1,28 @@
 {
   "manifest_version": 2,
   "product": "BetterBili",
-  "core_version": "1.0.2",
-  "sdk_version": "1.0.2",
+  "core_version": "2.0.0",
+  "sdk_version": "2.0.0",
   "abi": 2,
-  "client_version": "1.0.2",
+  "client_version": "2.0.0",
   "protocol_version": 1,
   "plugin_api_level": 1,
   "algorithm": "SHA-256",
   "resources": [
+    {
+      "name": "adapters/home-source.cjs",
+      "path": "adapters/home-source.cjs",
+      "kind": "framework",
+      "size": 4743,
+      "sha256": "b7725fd329b23d3bf2472fb64d22cbbaa7bd0d96067bfb2edb9440c3cc75ccb6"
+    },
+    {
+      "name": "adapters/home.cjs",
+      "path": "adapters/home.cjs",
+      "kind": "framework",
+      "size": 19728,
+      "sha256": "4c42a82217aad6b9c62467bb0e1cb9f86622a103197d0328ed2b7050be404857"
+    },
     {
       "name": "adapters/player.cjs",
       "path": "adapters/player.cjs",
@@ -42,7 +56,7 @@
       "path": "client.version",
       "kind": "framework",
       "size": 6,
-      "sha256": "9fd28642d3aca191e5c7fc2383cfd6fabb2aac8743f029dabb8989ac584e31bc"
+      "sha256": "c28fcca53637bc88e124af1725df13cb98c69dedefd62fb3cdbe1cdb6b760624"
     },
     {
       "name": "framework/bootstrap.cjs",
@@ -55,15 +69,15 @@
       "name": "framework/loader.cjs",
       "path": "framework/loader.cjs",
       "kind": "framework",
-      "size": 8304,
-      "sha256": "4913fd1d2cb16e745ce15b25f07ffa09e496a3e24fda718c94d99e95985bc3d5"
+      "size": 12479,
+      "sha256": "a16cacdf5b7fb47013170d95738481f50e16744aee6d0f3141eeb3b4338913c2"
     },
     {
       "name": "market.html",
       "path": "market/index.html",
       "kind": "market",
-      "size": 96901,
-      "sha256": "ed66adabdee312cdcd119bca78330813893893a5bc50057eb78f9413c8ba31ce"
+      "size": 110252,
+      "sha256": "dd88f7406ef4bb7334fa066c3c8d30633e7a92bd52e214c06347016da34ea275"
     },
     {
       "name": "platform/config.cjs",
@@ -76,15 +90,22 @@
       "name": "platform/manager.cjs",
       "path": "platform/manager.cjs",
       "kind": "framework",
-      "size": 9655,
-      "sha256": "0ab03df2ae2f9f62a8be3ab9223929fc6764d3cab1bd2c2726917c7a7ea2ab77"
+      "size": 14163,
+      "sha256": "698449b82e1823d737fbd9bc449c2deab7bc07c07a357f644f1b5c1366879b32"
+    },
+    {
+      "name": "platform/online.cjs",
+      "path": "platform/online.cjs",
+      "kind": "framework",
+      "size": 3401,
+      "sha256": "d26a15f6401fe8e2932dff9a98708896c45ceac1c687cad490d7578c971d2f67"
     },
     {
       "name": "platform/package.cjs",
       "path": "platform/package.cjs",
       "kind": "framework",
-      "size": 10796,
-      "sha256": "fa5f7684e7a307a70968d2c0d3fdac8d5a4f11b52a9dfa6e45c1afa45a192a72"
+      "size": 11626,
+      "sha256": "bef860288dd41501af34a78f0fa85c6185cb21e31b6974439415ec988be7bd5e"
     },
     {
       "name": "platform/recovery.cjs",
@@ -94,11 +115,18 @@
       "sha256": "1a32d1f44de910b238ad7e830e654887b2852b22ffdb353e86dbe9ee2855bd30"
     },
     {
+      "name": "platform/releases.cjs",
+      "path": "platform/releases.cjs",
+      "kind": "framework",
+      "size": 7442,
+      "sha256": "6065377e310e2128528ae25a0eb24020c46d4285f6a2c00aaf0d29a8a87f5f37"
+    },
+    {
       "name": "platform/rules.cjs",
       "path": "platform/rules.cjs",
       "kind": "framework",
-      "size": 947,
-      "sha256": "6d48dc0e22993e4b954798935ad597ee69fde8fdb6f61eb52ee537b02dc72a15"
+      "size": 992,
+      "sha256": "a2b59f91afa718da1eda342ab563557d0eeded236da3ae39e81f913f3454bfe6"
     },
     {
       "name": "platform/storage.cjs",
@@ -111,8 +139,8 @@
       "name": "sdk/client.cjs",
       "path": "sdk/client.cjs",
       "kind": "sdk",
-      "size": 3385,
-      "sha256": "76cd0207fb088fa578b99d943a49b43251689c3d03b2149da2aa51b1dcfe0742"
+      "size": 3852,
+      "sha256": "d57cde5f61517db07ce357c8edac2e6c159d63050112d77956d4cdf8c6fcdaa1"
     },
     {
       "name": "sdk/controls.cjs",
@@ -125,29 +153,43 @@
       "name": "sdk/index.d.ts",
       "path": "sdk/index.d.ts",
       "kind": "sdk",
-      "size": 4436,
-      "sha256": "8fbedac68f6461dd3ff326c07fa15c0ddd492d2fea643ef094e2e9f37e3f13d4"
+      "size": 6076,
+      "sha256": "a2fce98f2301f0c79bc2b6967647b98d473fc0222ad8e2810beff2f19cb11ca9"
     },
     {
       "name": "sdk/runtime.cjs",
       "path": "sdk/runtime.cjs",
       "kind": "sdk",
-      "size": 17478,
-      "sha256": "f2dfe24a7be5110de2657e12e70a992d5704a2f00f9105f79bc48f065ebb8755"
+      "size": 19644,
+      "sha256": "e30e7cd2dc65ad60b8a97e274faab5319895dfa7347c1139babe3815b234377e"
+    },
+    {
+      "name": "sdk/view.cjs",
+      "path": "sdk/view.cjs",
+      "kind": "sdk",
+      "size": 3905,
+      "sha256": "30e941c3a36a938df3b4cedecc5dcc58e15fd7544b52d0672d73e09cc493065a"
     },
     {
       "name": "sdk/worker.cjs",
       "path": "sdk/worker.cjs",
       "kind": "sdk",
-      "size": 5747,
-      "sha256": "096dc2480d05edc566f26d0b29690498ed40b766f07a9d8e389cdea532209bcb"
+      "size": 5819,
+      "sha256": "74eb8655d10d4e1c789a95fe0d03edbd20bb05b0df0c653f0169edd3e850ad98"
+    },
+    {
+      "name": "updater/BetterBili.Updater.exe",
+      "path": "native/bin/BetterBili.Updater.exe",
+      "kind": "updater",
+      "size": 2191587,
+      "sha256": "282406655a5db9d184eb3bd46a275f1f7d69c001b3db62f8aed94d1262b081e8"
     },
     {
       "name": "version.json",
       "path": "version.json",
       "kind": "framework",
-      "size": 253,
-      "sha256": "9f75562ddd6f007b1cc35f80923840f2da6652184abc441eee20b2c972f0b92c"
+      "size": 258,
+      "sha256": "691966aba78a7fb3ad74950ed4484f8877a80174988fa6c1d6e2654d06a4c7a5"
     }
   ]
 }

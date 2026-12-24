@@ -44,9 +44,18 @@ module.exports=function client(call,config){
   }
   const bili={
     player,
-    video:{getInfo:()=>invoke('info')},
+    home:{
+      getRecommendations:()=>invoke('homeRead'),
+      onRefresh:fn=>subscribe('homeRefresh',null,fn),
+      addButton:(options,fn)=>subscribe('homeButton',options,fn),
+      showRecommendations:(items,options,fn)=>subscribe('homeShow',{...options,items},fn),
+      restore:()=>invoke('homeRestore')
+    },
+    video:{getInfo:()=>invoke('info'),open:bvid=>invoke('videoOpen',bvid)},
     danmaku:{setVisible:value=>invoke('danmaku',value)},
     ui:{
+      openView:(options,fn)=>subscribe('viewOpen',options,fn),
+      updateView:data=>invoke('viewUpdate',data),
       menu:(definition,fn)=>subscribe('menu',definition,fn),
       updateMenu:(target,options)=>invoke('updateMenu',target,options),
       numberInput:options=>invoke('numberInput',options),

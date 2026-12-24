@@ -103,6 +103,23 @@ async function exercise(runtime,base64){
   v.dispatchEvent(new Event('volumechange'))
   await delay(30)
   check(events.length===final,'dispose')
+  const panel=fixture('custom-panel',['ui.view'])
+  const denied=fixture('denied',[])
+  panel.register=denied.register=function(plugin,bili){this.ui=bili.ui;plugin.onLoad(()=>{})}
+  panel.view={html:'<p id="value"></p>',css:'body{color:red}',js:
+    'view.onUpdate(data=>{document.querySelector("#value").textContent=data;view.send(data)})'}
+  api.apply([panel,denied])
+  const values=[]
+  await reject(()=>denied.ui.openView({title:'denied'},()=>{}),/权限/)
+  const release=await panel.ui.openView({title:'demo',data:'first'},e=>values.push(e.message))
+  await until(()=>values[0]==='first','dialog ready')
+  await panel.ui.updateView('second')
+  await until(()=>values[1]==='second','dialog update')
+  check(document.querySelector('dialog[open] iframe').sandbox.value==='allow-scripts','isolated panel')
+  await release()
+  check(!document.querySelector('dialog'),'dialog closed')
+  await reject(()=>panel.ui.updateView('late'),/未打开/)
+  api.apply([])
   return 'PASS video playback, volume, mute, seek, resolution, buffer, permissions, events, Worker, cleanup'
 }
 

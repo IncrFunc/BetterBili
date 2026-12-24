@@ -16,8 +16,8 @@ function install(api,root,pkg){
 const root=fs.mkdtempSync(path.join(os.tmpdir(),'betterbili-player-platform-'))
 try{
   const api=require('../platform/manager.cjs')(root)
-  assert.deepEqual(api.info(),{version:'1.0.2',sdkVersion:'1.0.2',apiLevel:1,clientVersion:'1.0.2',
-    permissions:['player.read','player.control','video.read','danmaku.control','ui','hotkey','storage','data']})
+  assert.deepEqual(api.info(),{version:'2.0.0',sdkVersion:'2.0.0',apiLevel:1,clientVersion:'2.0.0',
+    permissions:['player.read','player.control','video.read','danmaku.control','ui','hotkey','storage','data','home.read','home.ui','video.open','ui.view']})
   assert.throws(()=>api.pack(manifest('theme-attempt',{permissions:['theme.global']}),'plugin.onLoad(()=>{})'),/未知权限/)
   const settings=manifest('settings-demo',{settings:[
     {key:'seconds',type:'number',label:'秒数',min:1,max:60,step:1,default:5},
@@ -69,7 +69,7 @@ try{
   const sdkPkg=api.pack(manifest('sdk-range',{sdk_versions:'>=1.0.1'}),'plugin.onLoad(()=>{})')
   assert.equal(sdkPkg.manifest.sdk_versions,'>=1.0.1')
   assert.equal(api.unpack(JSON.stringify(sdkPkg)).sha256,sdkPkg.sha256)
-  const futurePkg=api.pack(manifest('future-sdk',{sdk_versions:'>=2.0.0'}),'plugin.onLoad(()=>{})')
+  const futurePkg=api.pack(manifest('future-sdk',{sdk_versions:'>=3.0.0'}),'plugin.onLoad(()=>{})')
   api.change({action:'import',value:JSON.stringify(futurePkg)})
   const futureCard=api.snapshot().catalog.find(item=>item.slug==='future-sdk')
   assert.equal(futureCard.compatible,false)
